@@ -347,12 +347,12 @@ public partial class MainWindow : Window
     /// </summary>
     private void DataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (DataContext is MainViewModel viewModel && sender is DataGrid dataGrid)
+        if (DataContext is MainViewModel viewModel && sender is DataGrid dataGrid &&
+            e.OriginalSource is DependencyObject source &&
+            ItemsControl.ContainerFromElement(dataGrid, source) is DataGridRow { Item: ThumbnailItem item } &&
+            !IsInsideCheckBox(source, dataGrid))
         {
-            if (dataGrid.SelectedItem is ThumbnailItem item && item.IsFolder)
-            {
-                viewModel.LoadFolderCommand.Execute(item);
-            }
+            OpenDoubleClickedItem(viewModel, item);
         }
     }
 
@@ -361,13 +361,33 @@ public partial class MainWindow : Window
     /// </summary>
     private void ThumbnailListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (DataContext is MainViewModel viewModel && sender is ListBox listBox)
+        if (DataContext is MainViewModel viewModel && sender is ListBox listBox &&
+            e.OriginalSource is DependencyObject source &&
+            ItemsControl.ContainerFromElement(listBox, source) is ListBoxItem { Content: ThumbnailItem item } &&
+            !IsInsideCheckBox(source, listBox))
         {
-            if (listBox.SelectedItem is ThumbnailItem item && item.IsFolder)
-            {
-                viewModel.LoadFolderCommand.Execute(item);
-            }
+            OpenDoubleClickedItem(viewModel, item);
         }
+    }
+
+    private static bool IsInsideCheckBox(DependencyObject source, DependencyObject container)
+    {
+        for (var current = source; current != null && current != container;
+             current = current is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                 ? System.Windows.Media.VisualTreeHelper.GetParent(current)
+                 : LogicalTreeHelper.GetParent(current))
+        {
+            if (current is CheckBox) return true;
+        }
+        return false;
+    }
+
+    private static void OpenDoubleClickedItem(MainViewModel viewModel, ThumbnailItem item)
+    {
+        if (item.IsFolder)
+            viewModel.LoadFolderCommand.Execute(item);
+        else if (MainViewModel.IsVideoFile(item.FilePath))
+            viewModel.OpenFileWithDefaultApp(item.FilePath);
     }
 
     /// <summary>

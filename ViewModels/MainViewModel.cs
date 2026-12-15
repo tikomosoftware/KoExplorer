@@ -21,6 +21,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IThumbnailService _thumbnailService;
     private readonly IFileSystemService _fileSystemService;
     private readonly ISettingsService _settingsService;
+    private readonly IFileOpenService _fileOpenService;
 
     private List<string> _imageFiles = new();
     private int _internalImageIndex = -1; // 内部用インデックス（0始まり）
@@ -208,12 +209,14 @@ public partial class MainViewModel : ObservableObject
         IImageLoaderService imageLoader,
         IThumbnailService thumbnailService,
         IFileSystemService fileSystemService,
-        ISettingsService settingsService)
+        ISettingsService settingsService,
+        IFileOpenService? fileOpenService = null)
     {
         _imageLoader = imageLoader;
         _thumbnailService = thumbnailService;
         _fileSystemService = fileSystemService;
         _settingsService = settingsService;
+        _fileOpenService = fileOpenService ?? new FileOpenService();
 
         InitializeAsync();
     }
@@ -1315,14 +1318,29 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void OpenWithDefaultApp()
     {
-        if (_internalImageIndex >= 0 && _internalImageIndex < _imageFiles.Count)
+        if (SelectedThumbnail is { IsFolder: false } selected)
+            OpenFileWithDefaultApp(selected.FilePath);
+        else if (_internalImageIndex >= 0 && _internalImageIndex < _imageFiles.Count)
+            OpenFileWithDefaultApp(_imageFiles[_internalImageIndex]);
+    }
+
+    public static bool IsVideoFile(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".mp4" or ".m4v" or ".mov" or ".mkv" or ".avi" or ".wmv" or ".webm" or
+        ".mpg" or ".mpeg" or ".mts" or ".m2ts" => true,
+        _ => false
+    };
+
+    public void OpenFileWithDefaultApp(string filePath)
+    {
+        try
         {
-            var filePath = _imageFiles[_internalImageIndex];
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = filePath,
-                UseShellExecute = true
-            });
+            _fileOpenService.Open(filePath);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"ファイルを開けませんでした。既定のアプリとファイルの場所を確認してください。\n\n{ex.Message}",
+                "ファイルを開けません", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

@@ -40,6 +40,7 @@ public partial class App : Application
         services.AddSingleton<IThumbnailService, ThumbnailService>();
         services.AddSingleton<IFileSystemService, FileSystemService>();
         services.AddSingleton<ISettingsService, SettingsService>();
+        services.AddSingleton<IFileOpenService, FileOpenService>();
 
         // ViewModelsの登録
         services.AddSingleton<MainViewModel>();
