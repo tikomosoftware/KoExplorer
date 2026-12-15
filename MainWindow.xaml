@@ -91,7 +91,7 @@
             <MenuItem Header="表示(_V)">
                 <MenuItem Header="ダークモード" IsCheckable="True" IsChecked="{Binding IsDarkMode, Mode=TwoWay}"/>
                 <Separator/>
-                <MenuItem Header="フルスクリーン(_F)" Command="{Binding ToggleFullScreenCommand}" InputGestureText="F11" IsCheckable="True" IsChecked="{Binding IsFullScreen}"/>
+                <MenuItem Header="フルスクリーン(_F)" Command="{Binding ToggleFullScreenCommand}" InputGestureText="F11" IsCheckable="True" IsChecked="{Binding IsFullScreen, Mode=OneWay}"/>
                 <Separator/>
                 <MenuItem Header="ズーム(_Z)">
                     <MenuItem Header="拡大(_I)" Command="{Binding ZoomInCommand}" InputGestureText="Ctrl++"/>
@@ -103,15 +103,15 @@
                     <MenuItem Header="高さに合わせる(_H)" Command="{Binding FitToHeightCommand}" InputGestureText="H"/>
                 </MenuItem>
                 <Separator/>
-                <MenuItem Header="プレビュー(_P)" Command="{Binding TogglePreviewCommand}" IsCheckable="True" IsChecked="{Binding IsPreviewVisible}"/>
-                <MenuItem Header="サムネイルパネル(_T)" Command="{Binding ToggleThumbnailPanelCommand}" InputGestureText="F3" IsCheckable="True" IsChecked="{Binding IsThumbnailPanelVisible}"/>
+                <MenuItem Header="プレビュー(_P)" Command="{Binding TogglePreviewCommand}" IsCheckable="True" IsChecked="{Binding IsPreviewVisible, Mode=OneWay}"/>
+                <MenuItem Header="サムネイルパネル(_T)" Command="{Binding ToggleThumbnailPanelCommand}" InputGestureText="F3" IsCheckable="True" IsChecked="{Binding IsThumbnailPanelVisible, Mode=OneWay}"/>
                 <MenuItem Header="フォルダツリー(_R)" IsCheckable="True" IsChecked="{Binding IsFolderTreeVisible}"/>
                 <MenuItem Header="フォルダツリーを更新(_U)" Command="{Binding RefreshFolderTreeCommand}" InputGestureText="F5"/>
                 <Separator/>
                 <MenuItem Header="背景色(_B)">
-                    <MenuItem Header="白" Command="{Binding SetBackgroundCommand}" CommandParameter="White" IsCheckable="True" IsChecked="{Binding IsBackgroundWhite}"/>
-                    <MenuItem Header="グレー" Command="{Binding SetBackgroundCommand}" CommandParameter="Gray" IsCheckable="True" IsChecked="{Binding IsBackgroundGray}"/>
-                    <MenuItem Header="黒" Command="{Binding SetBackgroundCommand}" CommandParameter="Black" IsCheckable="True" IsChecked="{Binding IsBackgroundBlack}"/>
+                    <MenuItem Header="白" Command="{Binding SetBackgroundCommand}" CommandParameter="White" IsCheckable="True" IsChecked="{Binding IsBackgroundWhite, Mode=OneWay}"/>
+                    <MenuItem Header="グレー" Command="{Binding SetBackgroundCommand}" CommandParameter="Gray" IsCheckable="True" IsChecked="{Binding IsBackgroundGray, Mode=OneWay}"/>
+                    <MenuItem Header="黒" Command="{Binding SetBackgroundCommand}" CommandParameter="Black" IsCheckable="True" IsChecked="{Binding IsBackgroundBlack, Mode=OneWay}"/>
                 </MenuItem>
             </MenuItem>
 
