@@ -13,34 +13,44 @@
             <!-- コンバーター -->
             <converters:FileModifiedDateConverter x:Key="FileModifiedDateConverter"/>
             <converters:FileTypeConverter x:Key="FileTypeConverter"/>
+            <converters:ItemTypeConverter x:Key="ItemTypeConverter"/>
+            <converters:ItemDateConverter x:Key="ItemDateConverter"/>
             <converters:FileSizeConverter x:Key="FileSizeConverter"/>
             <converters:BooleanAndToVisibilityConverter x:Key="BooleanAndToVisibilityConverter"/>
 
             <!-- サムネイルアイテムの共通テンプレート（チェックボックス付き） -->
             <DataTemplate x:Key="ThumbnailItemTemplate">
-                <Border Margin="5" 
-                        Padding="5"
+                <Border Margin="6"
+                        Padding="8"
                         Background="{DynamicResource ThumbnailBackgroundBrush}"
                         BorderBrush="{DynamicResource ThumbnailBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="3">
+                        CornerRadius="8">
                     <StackPanel Width="{Binding DataContext.ThumbnailSize, RelativeSource={RelativeSource AncestorType=ListBox}}">
                         <Grid>
                             <Image Source="{Binding ThumbnailSource}" 
                                    Width="{Binding DataContext.ThumbnailSize, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                    Height="{Binding DataContext.ThumbnailSize, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                    Stretch="Uniform"/>
+                            <Path Width="52" Height="40" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Data="M 2,4 H 9 L 11,6 H 22 V 18 H 2 Z" Fill="{DynamicResource FolderIconBrush}">
+                                <Path.Style>
+                                    <Style TargetType="Path">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers><DataTrigger Binding="{Binding IsFolder}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
                             <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                       HorizontalAlignment="Left"
                                       VerticalAlignment="Top"
                                       Margin="2"
-                                      Background="White"
                                       Opacity="0.85"/>
                         </Grid>
                         <TextBlock Text="{Binding FileName}" 
                                    TextTrimming="CharacterEllipsis"
                                    TextAlignment="Center"
-                                   Margin="0,5,0,0"
+                                   Margin="0,8,0,0"
                                    ToolTip="{Binding FileName}"/>
                     </StackPanel>
                 </Border>

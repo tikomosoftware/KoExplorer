@@ -73,7 +73,7 @@
         </Grid.RowDefinitions>
 
         <!-- メニューバー -->
-        <Menu Grid.Row="0" Background="{DynamicResource MenuBackgroundBrush}">
+        <Menu Grid.Row="0" Background="{DynamicResource MenuBackgroundBrush}" Padding="8,3">
             <MenuItem Header="ファイル(_F)">
                 <MenuItem Header="フォルダを開く(_O)..." Command="{Binding OpenFolderCommand}" InputGestureText="Ctrl+O"/>
                 <Separator/>
@@ -143,7 +143,7 @@
         </Menu>
 
         <!-- ツールバー -->
-        <ToolBar Grid.Row="1" Background="{DynamicResource ToolBarBackgroundBrush}" Padding="8,4">
+        <ToolBar Grid.Row="1" Background="{DynamicResource ToolBarBackgroundBrush}" Padding="10,6">
             <Button Click="OpenFolderButton_Click" ToolTip="フォルダを開く" Padding="8,6">
                 <Path Data="M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z" 
                       Fill="#FFA726" Stretch="Uniform" Width="16" Height="16"/>
@@ -271,29 +271,33 @@
                 Background="{DynamicResource ToolBarBackgroundBrush}"
                 BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="6,4">
+                Padding="12,7">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="📂" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <TextBox Grid.Column="1"
+                <TextBlock Grid.Column="0" Text="場所" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"
+                           VerticalAlignment="Center" Margin="2,0,12,0"/>
+                <Border Grid.Column="1" CornerRadius="7" Background="{DynamicResource InputBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="6,0">
+                <TextBox
                          x:Name="AddressBar"
                          Text="{Binding AddressBarPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         Background="{DynamicResource InputBackgroundBrush}"
+                         Background="Transparent"
                          Foreground="{DynamicResource TextPrimaryBrush}"
                          VerticalAlignment="Center"
                          FontSize="13"
-                         BorderThickness="1"
-                         Padding="4,3"
+                         BorderThickness="0"
+                         Padding="4,6"
                          KeyDown="AddressBar_KeyDown"
                          GotFocus="AddressBar_GotFocus"/>
+                </Border>
                 <Button Grid.Column="2"
                         Content="→"
                         Margin="4,0,0,0"
-                        Padding="8,3"
+                        Padding="10,5"
                         FontSize="13"
                         ToolTip="移動 (Enter)"
                         Click="AddressBarGo_Click"/>
@@ -325,9 +329,9 @@
                     </Grid.RowDefinitions>
                     
                     <!-- ヘッダー -->
-                    <Border Grid.Row="0" Background="{DynamicResource ToolBarBackgroundBrush}" Padding="10,8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                    <Border Grid.Row="0" Background="{DynamicResource ToolBarBackgroundBrush}" Padding="14,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
                         <Grid>
-                            <TextBlock Text="フォルダ" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
+                            <TextBlock Text="フォルダー" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
                             <Button HorizontalAlignment="Right"
                                     Command="{Binding RefreshFolderTreeCommand}"
                                     ToolTip="フォルダツリーを更新 (F5)"
@@ -349,59 +353,87 @@
                               Background="Transparent"
                               Foreground="{DynamicResource TextPrimaryBrush}"
                               BorderThickness="0"
-                              Padding="5"
+                              Padding="7,6"
                               AllowDrop="True"
                               DragOver="FolderTreeView_DragOver"
                               Drop="FolderTreeView_Drop">
                         <TreeView.Resources>
-                            <!-- フォルダアイコンのスタイル -->
-                            <Style x:Key="FolderIcon" TargetType="TextBlock">
-                                <Setter Property="Text" Value="📁"/>
-                                <Setter Property="Foreground">
+                            <Style x:Key="FolderExpanderStyle" TargetType="ToggleButton">
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="Template">
                                     <Setter.Value>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="#FFD54F" Offset="0"/>
-                                            <GradientStop Color="#FFA726" Offset="1"/>
-                                        </LinearGradientBrush>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border Width="22" Height="30" Background="Transparent">
+                                                <Path x:Name="Chevron" Data="M 0,0 L 4,4 L 0,8" Width="5" Height="9"
+                                                      Stroke="{DynamicResource IconBrush}" StrokeThickness="1.5"
+                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      RenderTransformOrigin="0.5,0.5">
+                                                    <Path.RenderTransform><RotateTransform Angle="0"/></Path.RenderTransform>
+                                                </Path>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter TargetName="Chevron" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90"/></Setter.Value></Setter>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
                                     </Setter.Value>
                                 </Setter>
                             </Style>
-                        </TreeView.Resources>
-                        <TreeView.ItemContainerStyle>
-                            <Style TargetType="TreeViewItem">
+                            <Style x:Key="FolderTreeItemStyle" TargetType="TreeViewItem">
                                 <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
                                 <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
-                                <Setter Property="Padding" Value="2"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="TreeViewItem">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                                <ToggleButton x:Name="Expander" Grid.Column="0" Style="{StaticResource FolderExpanderStyle}"
+                                                              IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
+                                                <Border x:Name="Row" Grid.Column="1" Background="Transparent" CornerRadius="6" Padding="6,6" Margin="0,1,3,1">
+                                                    <ContentPresenter x:Name="PART_Header" ContentSource="Header" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <ItemsPresenter x:Name="ItemsHost" Grid.Row="1" Grid.Column="1"/>
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsExpanded" Value="False"><Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed"/></Trigger>
+                                                <Trigger Property="HasItems" Value="False"><Setter TargetName="Expander" Property="Visibility" Value="Hidden"/></Trigger>
+                                                <Trigger SourceName="Row" Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource HoverBrush}"/></Trigger>
+                                                <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource SelectedControlBrush}"/></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
                                 <EventSetter Event="Expanded" Handler="TreeViewItem_Expanded"/>
                             </Style>
+                            <Style TargetType="TreeViewItem" BasedOn="{StaticResource FolderTreeItemStyle}"/>
+                        </TreeView.Resources>
+                        <TreeView.ItemContainerStyle>
+                            <StaticResource ResourceKey="FolderTreeItemStyle"/>
                         </TreeView.ItemContainerStyle>
                         <TreeView.ItemTemplate>
                             <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                                <StackPanel Orientation="Horizontal" Margin="2">
-                                    <TextBlock FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock" BasedOn="{StaticResource FolderIcon}">
+                                <StackPanel Orientation="Horizontal" Margin="1,0">
+                                    <Path Width="16" Height="14" Stretch="Uniform" Margin="0,0,9,0" VerticalAlignment="Center">
+                                        <Path.Style>
+                                            <Style TargetType="Path">
+                                                <Setter Property="Fill" Value="{DynamicResource FolderIconBrush}"/>
+                                                <Setter Property="Data" Value="M 2,4 H 9 L 11,6 H 22 V 18 H 2 Z"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding Name}" Value="クイックアクセス">
-                                                        <Setter Property="Text" Value="⭐"/>
-                                                        <Setter Property="Foreground" Value="{DynamicResource AccentIconBrush}"/>
+                                                        <Setter Property="Data" Value="M 12,2 L 15,8 L 22,9 L 17,14 L 18,21 L 12,18 L 6,21 L 7,14 L 2,9 L 9,8 Z"/>
+                                                        <Setter Property="Fill" Value="{DynamicResource AccentIconBrush}"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding Name}" Value="PC">
-                                                        <Setter Property="Text" Value="💻"/>
-                                                        <Setter Property="Foreground" Value="{DynamicResource IconBrush}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Name}" Value="マイピクチャ">
-                                                        <Setter Property="Text" Value="🖼️"/>
-                                                        <Setter Property="Foreground" Value="{DynamicResource AccentIconBrush}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Name}" Value="デスクトップ">
-                                                        <Setter Property="Text" Value="🖥️"/>
-                                                        <Setter Property="Foreground" Value="{DynamicResource AccentIconBrush}"/>
+                                                        <Setter Property="Data" Value="M 3,4 H 21 V 16 H 14 V 19 H 18 V 21 H 6 V 19 H 10 V 16 H 3 Z"/>
+                                                        <Setter Property="Fill" Value="{DynamicResource IconBrush}"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
+                                        </Path.Style>
+                                    </Path>
                                     <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </HierarchicalDataTemplate>
@@ -421,13 +453,35 @@
             <!-- プレビューエリアとファイルリスト -->
             <Grid Grid.Column="2">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="150" MinHeight="100"/>
                 </Grid.RowDefinitions>
 
+                <Border Grid.Row="0" Background="{DynamicResource ToolBarBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="17,12">
+                    <TextBlock FontSize="13" FontWeight="SemiBold">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="プレビュー"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDetailViewMode}" Value="True"><Setter Property="Text" Value="ファイル"/></DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsThumbnailViewMode}" Value="True"/>
+                                            <Condition Binding="{Binding IsPreviewVisible}" Value="False"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Text" Value="サムネイル"/>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Border>
+
                 <!-- 詳細表示モード -->
-                <DataGrid Grid.Row="0" Grid.RowSpan="3"
+                <DataGrid Grid.Row="1" Grid.RowSpan="3"
                           x:Name="FileDataGrid"
                           ItemsSource="{Binding ThumbnailItems}"
                           SelectedItem="{Binding SelectedThumbnail}"
@@ -441,7 +495,7 @@
                           RowBackground="{DynamicResource PanelBackgroundBrush}"
                           AlternatingRowBackground="{DynamicResource PanelBackgroundBrush}"
                           BorderThickness="0"
-                          RowHeight="24"
+                          RowHeight="34"
                           MouseDoubleClick="DataGrid_MouseDoubleClick"
                           PreviewMouseRightButtonDown="FileList_PreviewMouseRightButtonDown"
                           ContextMenuOpening="FileList_ContextMenuOpening"
@@ -454,8 +508,9 @@
                     <DataGrid.ColumnHeaderStyle>
                         <Style TargetType="DataGridColumnHeader">
                             <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
-                            <Setter Property="Padding" Value="5,3"/>
+                            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                            <Setter Property="Padding" Value="8,8"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
                         </Style>
                     </DataGrid.ColumnHeaderStyle>
                     <DataGrid.RowStyle>
@@ -463,10 +518,14 @@
                             <Setter Property="AllowDrop" Value="True"/>
                             <EventSetter Event="DragOver" Handler="DataGridRow_DragOver"/>
                             <EventSetter Event="Drop" Handler="DataGridRow_Drop"/>
+                            <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource HoverBrush}"/></Trigger>
+                                <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource SelectedControlBrush}"/></Trigger>
+                            </Style.Triggers>
                         </Style>
                     </DataGrid.RowStyle>
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Width="36" CanUserResize="False" CanUserSort="False">
+                        <DataGridTemplateColumn Width="44" CanUserResize="False" CanUserSort="False">
                             <DataGridTemplateColumn.Header>
                                 <CheckBox ToolTip="全選択/全解除"
                                           IsChecked="{x:Null}"
@@ -483,34 +542,39 @@
                         <DataGridTemplateColumn Header="名前" Width="*" MinWidth="200">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" Margin="5,0">
-                                        <TextBlock FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Text" Value="📄"/>
-                                                    <Setter Property="Foreground" Value="#42A5F5"/>
+                                    <StackPanel Orientation="Horizontal" Margin="7,0">
+                                        <Path Width="16" Height="16" Margin="0,0,10,0" Stretch="Uniform" VerticalAlignment="Center">
+                                            <Path.Style>
+                                                <Style TargetType="Path">
+                                                    <Setter Property="Data" Value="M 5,2 H 14 L 20,8 V 22 H 5 Z M 14,2 V 8 H 20"/>
+                                                    <Setter Property="Stroke" Value="{DynamicResource AccentIconBrush}"/>
+                                                    <Setter Property="StrokeThickness" Value="1.5"/>
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsFolder}" Value="True">
-                                                            <Setter Property="Text" Value="📁"/>
-                                                            <Setter Property="Foreground" Value="#FFA726"/>
+                                                            <Setter Property="Data" Value="M 2,4 H 9 L 11,6 H 22 V 18 H 2 Z"/>
+                                                            <Setter Property="Fill" Value="{DynamicResource FolderIconBrush}"/>
+                                                            <Setter Property="StrokeThickness" Value="0"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                        <TextBlock Text="{Binding FileName}" VerticalAlignment="Center"/>
+                                            </Path.Style>
+                                        </Path>
+                                        <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" FontSize="13"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
                         <DataGridTextColumn Header="更新日時" Width="180">
                             <DataGridTextColumn.Binding>
-                                <Binding Path="ModifiedDate" StringFormat="{}{0:yyyy/MM/dd HH:mm}"/>
+                                <Binding Path="ModifiedDate" Converter="{StaticResource ItemDateConverter}"/>
                             </DataGridTextColumn.Binding>
                         </DataGridTextColumn>
                         <DataGridTextColumn Header="種類" Width="120">
                             <DataGridTextColumn.Binding>
-                                <Binding Path="FilePath" Converter="{StaticResource FileTypeConverter}"/>
+                                <MultiBinding Converter="{StaticResource ItemTypeConverter}">
+                                    <Binding Path="FilePath"/>
+                                    <Binding Path="IsFolder"/>
+                                </MultiBinding>
                             </DataGridTextColumn.Binding>
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
@@ -542,12 +606,12 @@
                 </DataGrid>
 
                 <!-- サムネイル表示モード（画像プレビュー + サムネイルパネル） -->
-                <Grid Grid.Row="0" Grid.RowSpan="3" 
+                <Grid Grid.Row="1" Grid.RowSpan="3"
                       Visibility="{Binding IsThumbnailViewMode, Converter={StaticResource BoolToVisibilityConverter}}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="150">
+                        <RowDefinition Height="235">
                             <RowDefinition.Style>
                                 <Style TargetType="RowDefinition">
                                     <Setter Property="MaxHeight" Value="0"/>
@@ -610,8 +674,15 @@
                                     HorizontalAlignment="Left"
                                     Padding="10"
                                     Margin="10"
-                                    CornerRadius="5"
-                                    Visibility="{Binding ShowImageInfo, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    CornerRadius="5">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Visibility" Value="{Binding ShowImageInfo, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CurrentImageInfo}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
                                 <StackPanel>
                                     <TextBlock Text="{Binding CurrentImageInfo.FileName}" Foreground="White" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding CurrentImageInfo.Resolution}" Foreground="White" Margin="0,5,0,0"/>
@@ -786,13 +857,22 @@
         </Grid>
 
         <!-- ステータスバー -->
-        <StatusBar Grid.Row="4" Background="{DynamicResource StatusBarBackgroundBrush}">
+        <StatusBar Grid.Row="4" Background="{DynamicResource StatusBarBackgroundBrush}"
+                   Foreground="{DynamicResource SecondaryTextBrush}" Padding="10,4"
+                   BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
             <StatusBarItem>
                 <TextBlock Text="{Binding StatusText}"/>
             </StatusBarItem>
             <Separator/>
             <StatusBarItem>
-                <TextBlock Text="{Binding CurrentImageIndex, StringFormat=画像 {0}}"/>
+                <TextBlock>
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="{Binding CurrentImageIndex, StringFormat=画像 {0}}"/>
+                            <Style.Triggers><DataTrigger Binding="{Binding TotalImages}" Value="0"><Setter Property="Text" Value="画像 0"/></DataTrigger></Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </StatusBarItem>
             <StatusBarItem>
                 <TextBlock Text="{Binding TotalImages, StringFormat=/ {0}}"/>

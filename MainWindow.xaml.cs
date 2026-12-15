@@ -1,7 +1,9 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using KoExplorer.Models;
 using KoExplorer.ViewModels;
 
@@ -13,6 +15,9 @@ namespace KoExplorer;
 /// </summary>
 public partial class MainWindow : Window
 {
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
     private Point _lastMousePosition;
     private bool _isDragging;
     private WindowState _previousWindowState;
@@ -61,6 +66,10 @@ public partial class MainWindow : Window
                     EnterFullScreen();
                 else
                     ExitFullScreen();
+            }
+            else if (e.PropertyName == nameof(MainViewModel.IsDarkMode))
+            {
+                UpdateTitleBarTheme(viewModel.IsDarkMode);
             }
             else if (e.PropertyName == nameof(MainViewModel.IsFolderTreeVisible))
             {
@@ -140,6 +149,26 @@ public partial class MainWindow : Window
                 };
             }
         };
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        if (DataContext is MainViewModel vm) UpdateTitleBarTheme(vm.IsDarkMode);
+    }
+
+    private void UpdateTitleBarTheme(bool dark)
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero) return;
+        try
+        {
+            var enabled = dark ? 1 : 0;
+            if (DwmSetWindowAttribute(handle, 20, ref enabled, sizeof(int)) != 0)
+                _ = DwmSetWindowAttribute(handle, 19, ref enabled, sizeof(int));
+        }
+        catch (DllNotFoundException) { }
+        catch (EntryPointNotFoundException) { }
     }
 
     /// <summary>

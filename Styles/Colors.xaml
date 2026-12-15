@@ -6,21 +6,21 @@
     <Color x:Key="PrimaryDarkColor">#1976D2</Color>
     <Color x:Key="AccentColor">#FF4081</Color>
     
-    <Color x:Key="WindowBackgroundColor">#F5F5F5</Color>
+    <Color x:Key="WindowBackgroundColor">#F3F6FA</Color>
     <Color x:Key="PanelBackgroundColor">#FFFFFF</Color>
-    <Color x:Key="MenuBackgroundColor">#FAFAFA</Color>
-    <Color x:Key="ToolBarBackgroundColor">#FAFAFA</Color>
-    <Color x:Key="StatusBarBackgroundColor">#EEEEEE</Color>
+    <Color x:Key="MenuBackgroundColor">#F8FAFD</Color>
+    <Color x:Key="ToolBarBackgroundColor">#F8FAFD</Color>
+    <Color x:Key="StatusBarBackgroundColor">#F3F6FA</Color>
     
-    <Color x:Key="BorderColor">#E0E0E0</Color>
-    <Color x:Key="SplitterColor">#BDBDBD</Color>
+    <Color x:Key="BorderColor">#DFE5ED</Color>
+    <Color x:Key="SplitterColor">#DFE5ED</Color>
     
     <Color x:Key="ThumbnailBackgroundColor">#FFFFFF</Color>
-    <Color x:Key="ThumbnailBorderColor">#E0E0E0</Color>
+    <Color x:Key="ThumbnailBorderColor">#DFE5ED</Color>
     <Color x:Key="ThumbnailSelectedColor">#2196F3</Color>
     
-    <Color x:Key="TextPrimaryColor">#212121</Color>
-    <Color x:Key="TextSecondaryColor">#757575</Color>
+    <Color x:Key="TextPrimaryColor">#243044</Color>
+    <Color x:Key="TextSecondaryColor">#728095</Color>
     
     <!-- ブラシリソース -->
     <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource PrimaryColor}"/>
@@ -43,9 +43,15 @@
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}"/>
     <SolidColorBrush x:Key="SecondaryTextBrush" Color="{StaticResource TextSecondaryColor}"/>
     <SolidColorBrush x:Key="InputBackgroundBrush" Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="HeaderBackgroundBrush" Color="#F2F2F2"/>
-    <SolidColorBrush x:Key="IconBrush" Color="#424242"/>
+    <SolidColorBrush x:Key="HeaderBackgroundBrush" Color="#F5F7FA"/>
+    <SolidColorBrush x:Key="IconBrush" Color="#536174"/>
     <SolidColorBrush x:Key="AccentIconBrush" Color="#0078D4"/>
-    <SolidColorBrush x:Key="SelectedControlBrush" Color="#E3F2FD"/>
+    <SolidColorBrush x:Key="SelectedControlBrush" Color="#DCEBFC"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#EAF0F7"/>
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#A8B5C4"/>
+    <SolidColorBrush x:Key="CheckBoxBorderBrush" Color="#9AA9B9"/>
+    <SolidColorBrush x:Key="CheckBoxFillBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="FolderIconBrush" Color="#C69038"/>
+    <SolidColorBrush x:Key="CheckMarkBrush" Color="#FFFFFF"/>
 
 </ResourceDictionary>

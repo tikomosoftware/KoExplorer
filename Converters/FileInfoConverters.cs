@@ -66,6 +66,30 @@ public class FileTypeConverter : IValueConverter
     }
 }
 
+/// <summary>フォルダーとファイルの種類を一覧表示する。</summary>
+public class ItemTypeConverter : IMultiValueConverter
+{
+    private readonly FileTypeConverter _fileType = new();
+
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (values.Length > 1 && values[1] is true) return "フォルダー";
+        return values.Length > 0 ? _fileType.Convert(values[0], targetType, parameter, culture) : string.Empty;
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public class ItemDateConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is DateTime date && date != DateTime.MinValue ? date.ToString("yyyy/MM/dd HH:mm", culture) : "—";
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>
 /// ファイルサイズを取得するコンバーター
 /// </summary>
