@@ -22,6 +22,8 @@ public partial class MainViewModel : ObservableObject
     private readonly IFileSystemService _fileSystemService;
     private readonly ISettingsService _settingsService;
     private readonly IFileOpenService _fileOpenService;
+    private readonly IClipboardService _clipboardService;
+    private readonly IRecycleBinService _recycleBinService;
 
     private List<string> _imageFiles = new();
     private int _internalImageIndex = -1; // 内部用インデックス（0始まり）
@@ -210,13 +212,17 @@ public partial class MainViewModel : ObservableObject
         IThumbnailService thumbnailService,
         IFileSystemService fileSystemService,
         ISettingsService settingsService,
-        IFileOpenService? fileOpenService = null)
+        IFileOpenService? fileOpenService = null,
+        IClipboardService? clipboardService = null,
+        IRecycleBinService? recycleBinService = null)
     {
         _imageLoader = imageLoader;
         _thumbnailService = thumbnailService;
         _fileSystemService = fileSystemService;
         _settingsService = settingsService;
         _fileOpenService = fileOpenService ?? new FileOpenService();
+        _clipboardService = clipboardService ?? new ClipboardService();
+        _recycleBinService = recycleBinService ?? new RecycleBinService();
 
         InitializeAsync();
     }
@@ -1068,6 +1074,35 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    public void CopyItemsToClipboard(IReadOnlyList<ThumbnailItem> items, bool cut)
+    {
+        var paths = items.Where(item => item.FileName != "..").Select(item => item.FilePath).ToArray();
+        if (paths.Length == 0) return;
+        try
+        {
+            _clipboardService.SetFiles(paths, cut);
+            StatusText = $"{paths.Length}個のアイテムを{(cut ? "切り取り" : "コピー")}しました";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"クリップボードに保存できませんでした: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    public void CopyItemPathsToClipboard(IReadOnlyList<ThumbnailItem> items)
+    {
+        if (items.Count == 0) return;
+        try
+        {
+            _clipboardService.SetText(string.Join(Environment.NewLine, items.Select(item => item.FilePath)));
+            StatusText = "パスをクリップボードにコピーしました";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"パスをコピーできませんでした: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     [RelayCommand]
     private void CopyPath()
     {
@@ -1251,6 +1286,18 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    public void OpenItemInExplorer(ThumbnailItem item)
+    {
+        try
+        {
+            _fileOpenService.ShowInExplorer(item.FilePath, item.IsFolder);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"エクスプローラーで開けませんでした: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     [RelayCommand]
     private void RenameItem()
     {
@@ -1264,11 +1311,26 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        var item = items[0];
+        RenameSingleItem(items[0]);
+    }
+
+    public void RenameSingleItem(ThumbnailItem item)
+    {
+        if (item.FileName == "..")
+        {
+            StatusText = "親フォルダーの名前は変更できません";
+            return;
+        }
         var dialog = new RenameDialog(item.FileName);
         if (dialog.ShowDialog() == true)
         {
             var newName = dialog.NewName;
+            if (newName is "." or ".." || newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                !string.Equals(Path.GetFileName(newName), newName, StringComparison.Ordinal))
+            {
+                MessageBox.Show("ファイル名に使用できない文字が含まれています。", "エラー", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var dir = Path.GetDirectoryName(item.FilePath) ?? string.Empty;
             var newPath = Path.Combine(dir, newName);
             try
@@ -1281,14 +1343,94 @@ public partial class MainViewModel : ObservableObject
                 // リスト更新
                 var idx = _imageFiles.IndexOf(item.FilePath);
                 if (idx >= 0) _imageFiles[idx] = newPath;
+                if (item.IsFolder)
+                    UpdateFolderTreeAfterRename(FolderTree, item.FilePath, newPath, newName);
                 item.FilePath = newPath;
                 item.FileName = newName;
                 StatusText = $"名前を変更しました: {newName}";
+                if (idx >= 0 && idx == _internalImageIndex)
+                    _ = LoadCurrentImageAsync();
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"名前の変更に失敗しました: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+    }
+
+    public void DeleteItemsToRecycleBin(IReadOnlyList<ThumbnailItem> selectedItems)
+    {
+        var targets = selectedItems.Where(item => item.FileName != ".." && ThumbnailItems.Contains(item))
+            .Distinct().ToList();
+        if (targets.Count == 0)
+        {
+            StatusText = "削除対象の項目がありません";
+            return;
+        }
+
+        if (!_recycleBinService.Confirm(targets)) return;
+
+        var currentPath = _internalImageIndex >= 0 && _internalImageIndex < _imageFiles.Count
+            ? _imageFiles[_internalImageIndex] : null;
+        var errors = new List<string>();
+        var removed = 0;
+        foreach (var item in targets)
+        {
+            try
+            {
+                _recycleBinService.MoveToRecycleBin(item);
+                _imageFiles.Remove(item.FilePath);
+                ThumbnailItems.Remove(item);
+                if (item.IsFolder) RemoveFolderFromTree(FolderTree, item.FilePath);
+                removed++;
+            }
+            catch (Exception ex) { errors.Add($"{item.FileName}: {ex.Message}"); }
+        }
+
+        TotalImages = _imageFiles.Count;
+        var currentIndex = currentPath == null ? -1 : _imageFiles.IndexOf(currentPath);
+        if (currentIndex >= 0)
+            _internalImageIndex = currentIndex;
+        else if (currentPath != null)
+        {
+            ++_imageLoadVersion;
+            _internalImageIndex = Math.Min(_internalImageIndex, _imageFiles.Count - 1);
+            if (_internalImageIndex >= 0) _ = LoadCurrentImageAsync();
+            else { CurrentImageSource = null; CurrentImageInfo = null; }
+        }
+
+        StatusText = $"{removed}個の項目をゴミ箱に移動しました";
+        if (errors.Count > 0)
+            MessageBox.Show($"以下の項目を移動できませんでした:\n{string.Join("\n", errors)}",
+                "削除結果", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    private static void RemoveFolderFromTree(ObservableCollection<FolderTreeNode> nodes, string path)
+    {
+        foreach (var node in nodes.ToArray())
+        {
+            if (string.Equals(node.FullPath, path, StringComparison.OrdinalIgnoreCase))
+                nodes.Remove(node);
+            else
+                RemoveFolderFromTree(node.Children, path);
+        }
+    }
+
+    private static void UpdateFolderTreeAfterRename(IEnumerable<FolderTreeNode> nodes, string oldPath, string newPath, string newName)
+    {
+        var oldPrefix = oldPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        foreach (var node in nodes)
+        {
+            if (string.Equals(node.FullPath, oldPath, StringComparison.OrdinalIgnoreCase))
+            {
+                node.FullPath = newPath;
+                node.Name = newName;
+            }
+            else if (node.FullPath.StartsWith(oldPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                node.FullPath = Path.Combine(newPath, node.FullPath[oldPrefix.Length..]);
+            }
+            UpdateFolderTreeAfterRename(node.Children, oldPath, newPath, newName);
         }
     }
 

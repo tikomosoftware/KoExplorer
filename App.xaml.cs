@@ -41,6 +41,8 @@ public partial class App : Application
         services.AddSingleton<IFileSystemService, FileSystemService>();
         services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<IFileOpenService, FileOpenService>();
+        services.AddSingleton<IClipboardService, ClipboardService>();
+        services.AddSingleton<IRecycleBinService, RecycleBinService>();
 
         // ViewModelsの登録
         services.AddSingleton<MainViewModel>();

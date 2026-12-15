@@ -13,6 +13,20 @@
         Icon="Resources/app-icon.ico"
         Background="{DynamicResource WindowBackgroundBrush}">
 
+    <Window.Resources>
+        <ContextMenu x:Key="FileContextMenu" x:Shared="False">
+            <MenuItem Header="開く" Click="ContextMenu_Open_Click"/>
+            <MenuItem Header="エクスプローラーで開く" Click="ContextMenu_Explorer_Click"/>
+            <Separator/>
+            <MenuItem Header="切り取り" Click="ContextMenu_Cut_Click"/>
+            <MenuItem Header="コピー" Click="ContextMenu_Copy_Click"/>
+            <MenuItem Header="パスをコピー" Click="ContextMenu_CopyPath_Click"/>
+            <Separator/>
+            <MenuItem Header="名前の変更" Click="ContextMenu_Rename_Click"/>
+            <MenuItem Header="削除" Click="ContextMenu_Delete_Click"/>
+        </ContextMenu>
+    </Window.Resources>
+
     <Window.InputBindings>
         <!-- キーボードショートカット -->
         <KeyBinding Key="Right" Command="{Binding NextImageCommand}"/>
@@ -419,6 +433,9 @@
                           RowHeight="24"
                           MouseDoubleClick="DataGrid_MouseDoubleClick"
                           PreviewMouseRightButtonDown="FileList_PreviewMouseRightButtonDown"
+                          ContextMenuOpening="FileList_ContextMenuOpening"
+                          ContextMenuClosing="FileList_ContextMenuClosing"
+                          ContextMenu="{StaticResource FileContextMenu}"
                           PreviewMouseLeftButtonDown="DataGrid_PreviewMouseLeftButtonDown"
                           PreviewMouseLeftButtonUp="DataGrid_PreviewMouseLeftButtonUp"
                           PreviewMouseMove="DataGrid_PreviewMouseMove"
@@ -430,19 +447,6 @@
                             <EventSetter Event="Drop" Handler="DataGridRow_Drop"/>
                         </Style>
                     </DataGrid.RowStyle>
-                    <DataGrid.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="開く" Click="ContextMenu_Open_Click"/>
-                            <MenuItem Header="エクスプローラーで開く" Command="{Binding OpenInExplorerCommand}"/>
-                            <Separator/>
-                            <MenuItem Header="切り取り" Click="ContextMenu_Cut_Click"/>
-                            <MenuItem Header="コピー" Command="{Binding CopyImageCommand}"/>
-                            <MenuItem Header="パスをコピー" Command="{Binding CopyPathCommand}"/>
-                            <Separator/>
-                            <MenuItem Header="名前の変更" Command="{Binding RenameItemCommand}"/>
-                            <MenuItem Header="削除" Command="{Binding DeleteImageCommand}"/>
-                        </ContextMenu>
-                    </DataGrid.ContextMenu>
                     <DataGrid.Columns>
                         <DataGridTemplateColumn Width="36" CanUserResize="False" CanUserSort="False">
                             <DataGridTemplateColumn.Header>
@@ -667,22 +671,12 @@
                                      PreviewMouseLeftButtonDown="FileList_PreviewMouseLeftButtonDown"
                                      MouseMove="FileList_MouseMove"
                                      PreviewMouseRightButtonDown="FileList_PreviewMouseRightButtonDown"
+                                     ContextMenuOpening="FileList_ContextMenuOpening"
+                                     ContextMenuClosing="FileList_ContextMenuClosing"
+                                     ContextMenu="{StaticResource FileContextMenu}"
                                      AllowDrop="True"
                                      DragOver="ThumbnailList_DragOver"
                                      Drop="ThumbnailList_Drop">
-                                <ListBox.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="開く" Click="ContextMenu_Open_Click"/>
-                                        <MenuItem Header="エクスプローラーで開く" Command="{Binding OpenInExplorerCommand}"/>
-                                        <Separator/>
-                                        <MenuItem Header="切り取り" Click="ContextMenu_Cut_Click"/>
-                                        <MenuItem Header="コピー" Command="{Binding CopyImageCommand}"/>
-                                        <MenuItem Header="パスをコピー" Command="{Binding CopyPathCommand}"/>
-                                        <Separator/>
-                                        <MenuItem Header="名前の変更" Command="{Binding RenameItemCommand}"/>
-                                        <MenuItem Header="削除" Command="{Binding DeleteImageCommand}"/>
-                                    </ContextMenu>
-                                </ListBox.ContextMenu>
                                 <ListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <VirtualizingStackPanel Orientation="Horizontal"/>
@@ -750,6 +744,10 @@
                                      MouseDoubleClick="ThumbnailListBox_MouseDoubleClick"
                                      PreviewMouseLeftButtonDown="FileList_PreviewMouseLeftButtonDown"
                                      MouseMove="FileList_MouseMove"
+                                     PreviewMouseRightButtonDown="FileList_PreviewMouseRightButtonDown"
+                                     ContextMenuOpening="FileList_ContextMenuOpening"
+                                     ContextMenuClosing="FileList_ContextMenuClosing"
+                                     ContextMenu="{StaticResource FileContextMenu}"
                                      AllowDrop="True"
                                      DragOver="ThumbnailList_DragOver"
                                      Drop="ThumbnailList_Drop">

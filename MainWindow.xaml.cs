@@ -844,64 +844,122 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>
-    /// 右クリック時、既存の複数選択を保持する（右クリックした行が選択済みなら選択を変えない）
-    /// </summary>
+    private ItemsControl? _contextMenuOwner;
+    private ThumbnailItem? _contextMenuTarget;
+    private List<ThumbnailItem> _contextMenuSelection = new();
+
     private void FileList_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (DataContext is not MainViewModel vm) return;
-
-        // クリックされた行のアイテムを取得
-        ThumbnailItem? clickedItem = null;
-        var element = e.OriginalSource as DependencyObject;
-        while (element != null)
+        if (sender is not ItemsControl control || e.OriginalSource is not DependencyObject source) return;
+        _contextMenuOwner = control;
+        var container = ItemsControl.ContainerFromElement(control, source);
+        _contextMenuTarget = container switch
         {
-            if (element is DataGridRow row) { clickedItem = row.Item as ThumbnailItem; break; }
-            if (element is ListBoxItem lbi) { clickedItem = lbi.Content as ThumbnailItem; break; }
-            element = System.Windows.Media.VisualTreeHelper.GetParent(element);
-        }
+            DataGridRow row => row.Item as ThumbnailItem,
+            ListBoxItem listItem => listItem.Content as ThumbnailItem,
+            _ => null
+        };
+        _contextMenuSelection.Clear();
+        if (_contextMenuTarget == null) return;
 
-        if (clickedItem == null) return;
-
-        // 右クリックしたアイテムが既に選択済みなら選択を変えない（複数選択を保持）
-        if (vm.SelectedItems.Contains(clickedItem))
+        if (control is DataGrid grid)
         {
-            e.Handled = false; // ContextMenuは開く
-            return;
+            if (!grid.SelectedItems.Contains(_contextMenuTarget))
+            {
+                grid.SelectedItems.Clear();
+                grid.SelectedItem = _contextMenuTarget;
+            }
+            _contextMenuSelection = grid.SelectedItems.OfType<ThumbnailItem>().ToList();
         }
+        else if (control is ListBox list)
+        {
+            if (!list.SelectedItems.Contains(_contextMenuTarget))
+            {
+                list.SelectedItems.Clear();
+                list.SelectedItem = _contextMenuTarget;
+            }
+            _contextMenuSelection = list.SelectedItems.OfType<ThumbnailItem>().ToList();
+        }
+        if (!_contextMenuSelection.Contains(_contextMenuTarget))
+            _contextMenuSelection = new List<ThumbnailItem> { _contextMenuTarget };
+    }
 
-        // 選択されていないアイテムを右クリックした場合はそのアイテムだけ選択
-        vm.SelectedThumbnail = clickedItem;
+    private void FileList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not ItemsControl control) { e.Handled = true; return; }
+        if (_contextMenuOwner != control)
+        {
+            _contextMenuTarget = control switch
+            {
+                DataGrid grid => grid.SelectedItem as ThumbnailItem,
+                ListBox list => list.SelectedItem as ThumbnailItem,
+                _ => null
+            };
+            _contextMenuSelection = control switch
+            {
+                DataGrid grid => grid.SelectedItems.OfType<ThumbnailItem>().ToList(),
+                ListBox list => list.SelectedItems.OfType<ThumbnailItem>().ToList(),
+                _ => new List<ThumbnailItem>()
+            };
+        }
+        if (_contextMenuTarget == null)
+        {
+            _contextMenuOwner = null;
+            e.Handled = true;
+        }
+        else if (_contextMenuSelection.Count == 0) _contextMenuSelection.Add(_contextMenuTarget);
+    }
+
+    private void FileList_ContextMenuClosing(object sender, ContextMenuEventArgs e)
+    {
+        _contextMenuOwner = null;
     }
 
     private void ContextMenu_Open_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not MainViewModel vm) return;
-        var item = vm.SelectedThumbnail;
+        var item = _contextMenuTarget;
         if (item == null) return;
         if (item.IsFolder)
             vm.LoadFolderCommand.Execute(item);
         else
-            vm.OpenWithDefaultAppCommand.Execute(null);
+            vm.OpenFileWithDefaultApp(item.FilePath);
     }
 
-    private void ContextMenu_Cut_Click(object sender, RoutedEventArgs e)
+    private void ContextMenu_Explorer_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm || _contextMenuTarget == null) return;
+        vm.OpenItemInExplorer(_contextMenuTarget);
+    }
+
+    private void ContextMenu_Cut_Click(object sender, RoutedEventArgs e) => CopyContextFiles(cut: true);
+    private void ContextMenu_Copy_Click(object sender, RoutedEventArgs e) => CopyContextFiles(cut: false);
+
+    private void CopyContextFiles(bool cut)
     {
         if (DataContext is not MainViewModel vm) return;
-        var items = vm.SelectedItems.Count > 0 ? vm.SelectedItems.ToList()
-                  : vm.SelectedThumbnail != null ? new List<KoExplorer.Models.ThumbnailItem> { vm.SelectedThumbnail }
-                  : new List<KoExplorer.Models.ThumbnailItem>();
-        if (items.Count == 0) return;
+        vm.CopyItemsToClipboard(_contextMenuSelection, cut);
+    }
 
-        var paths = items.Select(i => i.FilePath).ToArray();
-        var fileDropList = new System.Collections.Specialized.StringCollection();
-        fileDropList.AddRange(paths);
-        var data = new DataObject();
-        data.SetFileDropList(fileDropList);
-        var moveEffect = new byte[] { 2, 0, 0, 0 };
-        data.SetData("Preferred DropEffect", new System.IO.MemoryStream(moveEffect));
-        Clipboard.SetDataObject(data);
-        vm.StatusText = $"{items.Count}個のアイテムを切り取りました";
+    private void ContextMenu_CopyPath_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm) vm.CopyItemPathsToClipboard(_contextMenuSelection);
+    }
+
+    private void ContextMenu_Rename_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm || _contextMenuSelection.Count != 1 || _contextMenuTarget == null)
+        {
+            if (DataContext is MainViewModel viewModel) viewModel.StatusText = "名前の変更は1つの項目を選択してください";
+            return;
+        }
+        vm.RenameSingleItem(_contextMenuTarget);
+    }
+
+    private void ContextMenu_Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm)
+            vm.DeleteItemsToRecycleBin(_contextMenuSelection.ToList());
     }
 
     #endregion
