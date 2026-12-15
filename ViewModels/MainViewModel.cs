@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Threading.Channels;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -327,8 +328,11 @@ public partial class MainViewModel : ObservableObject
         AddressBarPath = folderPath;
         StatusText = "ファイルを読み込み中...";
 
-        // 画像ファイル取得（画像表示用）
-        var imageFiles = await _fileSystemService.GetImageFilesAsync(folderPath);
+        // ファイル一覧は一度だけ取得し、画像一覧とサムネイル一覧で共有する。
+        var subFoldersTask = _fileSystemService.GetSubFoldersAsync(folderPath);
+        var allFiles = await _fileSystemService.GetAllFilesAsync(folderPath);
+        if (folderLoadVersion != _folderLoadVersion) return;
+        var imageFiles = await Task.Run(() => allFiles.Where(_imageLoader.IsSupportedFormat).ToList());
         if (folderLoadVersion != _folderLoadVersion) return;
         _imageFiles = imageFiles;
         TotalImages = _imageFiles.Count;
@@ -349,9 +353,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         // サブフォルダとファイルを取得
-        var subFolders = await _fileSystemService.GetSubFoldersAsync(folderPath);
-        if (folderLoadVersion != _folderLoadVersion) return;
-        var allFiles = await _fileSystemService.GetAllFilesAsync(folderPath);
+        var subFolders = await subFoldersTask;
         if (folderLoadVersion != _folderLoadVersion) return;
 
         // サムネイルアイテムを生成（フォルダ + ファイル）
@@ -399,73 +401,51 @@ public partial class MainViewModel : ObservableObject
             }
         }
 
-        // サブフォルダを追加
-        foreach (var folder in folders)
+        // ディスクへの問い合わせは UI スレッドで行わない。
+        var folderItems = await Task.Run(() =>
         {
-            try
+            var result = new List<ThumbnailItem>(folders.Count);
+            foreach (var folder in folders)
             {
-                var dirInfo = new DirectoryInfo(folder);
-                var item = new ThumbnailItem
+                try
                 {
-                    FilePath = folder,
-                    FileName = dirInfo.Name,
-                    IsFolder = true,
-                    ModifiedDate = dirInfo.LastWriteTime
-                };
-                ThumbnailItems.Add(item);
+                    var info = new DirectoryInfo(folder);
+                    result.Add(new ThumbnailItem
+                    {
+                        FilePath = folder,
+                        FileName = info.Name,
+                        IsFolder = true,
+                        ModifiedDate = info.LastWriteTime
+                    });
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    System.Diagnostics.Debug.WriteLine($"フォルダ情報取得エラー: {folder}, {ex.Message}");
+                }
             }
-            catch
-            {
-                // アクセス権限がない場合などはスキップ
-            }
-        }
-
-        // 一覧を先に表示し、サムネイル生成は少数のワーカーで進める。
-        var items = new List<ThumbnailItem>(files.Count);
-        for (var index = 0; index < files.Count; index++)
+            return result;
+        });
+        if (folderLoadVersion != _folderLoadVersion) return;
+        for (var index = 0; index < folderItems.Count; index++)
         {
             if (folderLoadVersion != _folderLoadVersion) return;
-            var filePath = files[index];
-            try
-            {
-                var fileInfo = new FileInfo(filePath);
-                var item = new ThumbnailItem
-                {
-                    FilePath = filePath,
-                    FileName = Path.GetFileName(filePath),
-                    Index = index,
-                    IsLoading = true,
-                    IsFolder = false,
-                    FileSize = fileInfo.Length,
-                    ModifiedDate = fileInfo.LastWriteTime
-                };
-
-                ThumbnailItems.Add(item);
-                items.Add(item);
-
-                if (_internalImageIndex >= 0 && _internalImageIndex < _imageFiles.Count &&
-                    filePath == _imageFiles[_internalImageIndex])
-                {
-                    _isUpdatingSelection = true;
-                    SelectedThumbnail = item;
-                    _isUpdatingSelection = false;
-                }
-
-            }
-            catch
-            {
-                // エラーは無視
-            }
+            ThumbnailItems.Add(folderItems[index]);
             if (index % 100 == 99)
                 await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
         }
 
-        var nextItem = 0;
+        // 一覧の追加とサムネイル生成を並行し、先頭の画像から表示する。
+        var queue = Channel.CreateUnbounded<ThumbnailItem>(new UnboundedChannelOptions
+        {
+            SingleWriter = true,
+            SingleReader = false
+        });
+
         async Task LoadThumbnailsAsync()
         {
-            while (folderLoadVersion == _folderLoadVersion && nextItem < items.Count)
+            await foreach (var item in queue.Reader.ReadAllAsync())
             {
-                var item = items[nextItem++];
+                if (folderLoadVersion != _folderLoadVersion) return;
                 try
                 {
                     var thumbnail = await _thumbnailService.GenerateThumbnailAsync(
@@ -486,7 +466,61 @@ public partial class MainViewModel : ObservableObject
             }
         }
 
-        await Task.WhenAll(Enumerable.Range(0, Math.Min(4, items.Count)).Select(_ => LoadThumbnailsAsync()));
+        var workers = Enumerable.Range(0, Math.Min(4, files.Count)).Select(_ => LoadThumbnailsAsync()).ToArray();
+        try
+        {
+            const int batchSize = 100;
+            for (var start = 0; start < files.Count; start += batchSize)
+            {
+                if (folderLoadVersion != _folderLoadVersion) break;
+                var batchStart = start;
+                var batch = await Task.Run(() =>
+                {
+                    var result = new List<ThumbnailItem>(batchSize);
+                    for (var index = batchStart; index < Math.Min(batchStart + batchSize, files.Count); index++)
+                    {
+                        var path = files[index];
+                        try
+                        {
+                            var info = new FileInfo(path);
+                            result.Add(new ThumbnailItem
+                            {
+                                FilePath = path,
+                                FileName = info.Name,
+                                Index = index,
+                                IsLoading = true,
+                                FileSize = info.Length,
+                                ModifiedDate = info.LastWriteTime
+                            });
+                        }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"ファイル情報取得エラー: {path}, {ex.Message}");
+                        }
+                    }
+                    return result;
+                });
+                if (folderLoadVersion != _folderLoadVersion) break;
+                foreach (var item in batch)
+                {
+                    ThumbnailItems.Add(item);
+                    if (_internalImageIndex >= 0 && _internalImageIndex < _imageFiles.Count &&
+                        item.FilePath == _imageFiles[_internalImageIndex])
+                    {
+                        _isUpdatingSelection = true;
+                        SelectedThumbnail = item;
+                        _isUpdatingSelection = false;
+                    }
+                    queue.Writer.TryWrite(item);
+                }
+                await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            }
+        }
+        finally
+        {
+            queue.Writer.TryComplete();
+            await Task.WhenAll(workers);
+        }
     }
 
     /// <summary>
