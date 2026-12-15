@@ -420,9 +420,12 @@ public partial class MainViewModel : ObservableObject
             }
         }
 
-        // ファイルを追加
-        var tasks = files.Select(async (filePath, index) =>
+        // 一覧を先に表示し、サムネイル生成は少数のワーカーで進める。
+        var items = new List<ThumbnailItem>(files.Count);
+        for (var index = 0; index < files.Count; index++)
         {
+            if (folderLoadVersion != _folderLoadVersion) return;
+            var filePath = files[index];
             try
             {
                 var fileInfo = new FileInfo(filePath);
@@ -437,7 +440,8 @@ public partial class MainViewModel : ObservableObject
                     ModifiedDate = fileInfo.LastWriteTime
                 };
 
-                Application.Current.Dispatcher.Invoke(() => ThumbnailItems.Add(item));
+                ThumbnailItems.Add(item);
+                items.Add(item);
 
                 if (_internalImageIndex >= 0 && _internalImageIndex < _imageFiles.Count &&
                     filePath == _imageFiles[_internalImageIndex])
@@ -447,23 +451,42 @@ public partial class MainViewModel : ObservableObject
                     _isUpdatingSelection = false;
                 }
 
-                var thumbnail = await _thumbnailService.GenerateThumbnailAsync(filePath, ThumbnailSize);
-
-                Application.Current.Dispatcher.Invoke(() =>
-                {
-                    if (folderLoadVersion != _folderLoadVersion) return;
-                    item.ThumbnailSource = thumbnail;
-                    item.IsLoading = false;
-                    item.HasError = thumbnail == null;
-                });
             }
             catch
             {
                 // エラーは無視
             }
-        });
+            if (index % 100 == 99)
+                await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+        }
 
-        await Task.WhenAll(tasks);
+        var nextItem = 0;
+        async Task LoadThumbnailsAsync()
+        {
+            while (folderLoadVersion == _folderLoadVersion && nextItem < items.Count)
+            {
+                var item = items[nextItem++];
+                try
+                {
+                    var thumbnail = await _thumbnailService.GenerateThumbnailAsync(
+                        item.FilePath, ThumbnailSize, item.ModifiedDate.Ticks, item.FileSize);
+                    if (folderLoadVersion != _folderLoadVersion) return;
+                    item.ThumbnailSource = thumbnail;
+                    item.IsLoading = false;
+                    item.HasError = thumbnail == null;
+                }
+                catch
+                {
+                    if (folderLoadVersion != _folderLoadVersion) return;
+                    item.IsLoading = false;
+                    item.HasError = true;
+                }
+                // キャッシュから連続取得する場合も画面操作を妨げない。
+                await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            }
+        }
+
+        await Task.WhenAll(Enumerable.Range(0, Math.Min(4, items.Count)).Select(_ => LoadThumbnailsAsync()));
     }
 
     /// <summary>

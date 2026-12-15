@@ -12,7 +12,7 @@ public interface IThumbnailService
     /// <summary>
     /// サムネイルを生成
     /// </summary>
-    Task<ImageSource?> GenerateThumbnailAsync(string filePath, int size);
+    Task<ImageSource?> GenerateThumbnailAsync(string filePath, int size, long modifiedTicks, long fileSize);
 
     /// <summary>
     /// サムネイルキャッシュをクリア
@@ -25,8 +25,12 @@ public interface IThumbnailService
 /// </summary>
 public class ThumbnailService : IThumbnailService
 {
-    private readonly Dictionary<string, ImageSource> _cache = new();
+    private const int CacheCapacity = 256;
+    private readonly object _cacheLock = new();
+    private readonly Dictionary<(string Path, int Size, long ModifiedTicks, long FileSize), LinkedListNode<CacheEntry>> _cache = new();
+    private readonly LinkedList<CacheEntry> _cacheOrder = new();
     private readonly SemaphoreSlim _semaphore = new(4); // 同時生成数を制限
+    private sealed record CacheEntry((string Path, int Size, long ModifiedTicks, long FileSize) Key, ImageSource Image);
 
     private static readonly string[] ImageExtensions = 
     {
@@ -36,29 +40,38 @@ public class ThumbnailService : IThumbnailService
     /// <summary>
     /// サムネイルを生成
     /// </summary>
-    public async Task<ImageSource?> GenerateThumbnailAsync(string filePath, int size)
+    public async Task<ImageSource?> GenerateThumbnailAsync(string filePath, int size, long modifiedTicks, long fileSize)
     {
-        var cacheKey = $"{filePath}_{size}";
+        var cacheKey = (filePath, size, modifiedTicks, fileSize);
 
         // キャッシュチェック
-        if (_cache.TryGetValue(cacheKey, out var cachedImage))
-        {
+        if (TryGetCached(cacheKey, out var cachedImage))
             return cachedImage;
-        }
 
         await _semaphore.WaitAsync();
         try
         {
             // ダブルチェック
-            if (_cache.TryGetValue(cacheKey, out cachedImage))
-            {
+            if (TryGetCached(cacheKey, out cachedImage))
                 return cachedImage;
-            }
 
             var thumbnail = await Task.Run(() => GenerateThumbnail(filePath, size));
             if (thumbnail != null)
             {
-                _cache[cacheKey] = thumbnail;
+                lock (_cacheLock)
+                {
+                    if (!_cache.ContainsKey(cacheKey))
+                    {
+                        var entry = _cacheOrder.AddFirst(new CacheEntry(cacheKey, thumbnail));
+                        _cache.Add(cacheKey, entry);
+                        if (_cache.Count > CacheCapacity)
+                        {
+                            var oldest = _cacheOrder.Last!;
+                            _cache.Remove(oldest.Value.Key);
+                            _cacheOrder.RemoveLast();
+                        }
+                    }
+                }
             }
 
             return thumbnail;
@@ -67,6 +80,22 @@ public class ThumbnailService : IThumbnailService
         {
             _semaphore.Release();
         }
+    }
+
+    private bool TryGetCached((string Path, int Size, long ModifiedTicks, long FileSize) key, out ImageSource? image)
+    {
+        lock (_cacheLock)
+        {
+            if (_cache.TryGetValue(key, out var entry))
+            {
+                _cacheOrder.Remove(entry);
+                _cacheOrder.AddFirst(entry);
+                image = entry.Value.Image;
+                return true;
+            }
+        }
+        image = null;
+        return false;
     }
 
     /// <summary>
@@ -198,6 +227,10 @@ public class ThumbnailService : IThumbnailService
     /// </summary>
     public void ClearCache()
     {
-        _cache.Clear();
+        lock (_cacheLock)
+        {
+            _cache.Clear();
+            _cacheOrder.Clear();
+        }
     }
 }
