@@ -222,6 +222,9 @@
                       Fill="#0078D4" Stretch="Uniform" Width="16" Height="16"/>
             </Button>
             <Separator/>
+            <Button Command="{Binding ToggleFolderTreeCommand}" ToolTip="フォルダーツリーの表示切り替え" Padding="8,6" Content="フォルダー"/>
+            <Button Command="{Binding ToggleThumbnailPanelCommand}" ToolTip="サムネイルパネルの表示切り替え (F3)" Padding="8,6" Content="サムネイル"/>
+            <Separator/>
             <Button Command="{Binding DeleteImageCommand}" ToolTip="削除 (Delete) - チェック済み優先、なければ選択中" Padding="8,6">
                 <Path Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z" 
                       Fill="#D32F2F" Stretch="Uniform" Width="16" Height="16"/>
@@ -521,7 +524,23 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="150" MinHeight="100"/>
+                        <RowDefinition Height="150">
+                            <RowDefinition.Style>
+                                <Style TargetType="RowDefinition">
+                                    <Setter Property="MaxHeight" Value="0"/>
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsThumbnailPanelVisible}" Value="True"/>
+                                                <Condition Binding="{Binding IsPreviewVisible}" Value="True"/>
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="MaxHeight" Value="10000"/>
+                                            <Setter Property="MinHeight" Value="100"/>
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </RowDefinition.Style>
+                        </RowDefinition>
                     </Grid.RowDefinitions>
 
                     <!-- プレビューエリア -->
@@ -735,72 +754,6 @@
                         </Grid>
                     </Border>
 
-                    <!-- サムネイルパネル（プレビュー非表示時・全画面） -->
-                    <Border Grid.Row="0" Grid.RowSpan="3"
-                            BorderBrush="{DynamicResource BorderBrush}" 
-                            BorderThickness="0"
-                            Background="{DynamicResource PanelBackgroundBrush}">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <MultiDataTrigger>
-                                        <MultiDataTrigger.Conditions>
-                                            <Condition Binding="{Binding IsThumbnailPanelVisible}" Value="True"/>
-                                            <Condition Binding="{Binding IsPreviewVisible}" Value="False"/>
-                                        </MultiDataTrigger.Conditions>
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </MultiDataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-
-                            <!-- サムネイルツールバー -->
-                            <ToolBar Grid.Row="0" Background="Transparent">
-                                <TextBlock Text="サムネイルサイズ:" VerticalAlignment="Center" Margin="5,0"/>
-                                <Slider Width="100" 
-                                        Minimum="64" 
-                                        Maximum="256" 
-                                        Value="{Binding ThumbnailSize}"
-                                        TickFrequency="32"
-                                        IsSnapToTickEnabled="True"
-                                        VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding ThumbnailSize, StringFormat={}{0:F0}px}" 
-                                          VerticalAlignment="Center" 
-                                          Margin="5,0"/>
-                            </ToolBar>
-
-                            <!-- サムネイルリスト -->
-                            <ListBox Grid.Row="1" 
-                                     x:Name="ThumbnailListBox3"
-                                     ItemsSource="{Binding ThumbnailItems}"
-                                     SelectedItem="{Binding SelectedThumbnail}"
-                                     SelectionMode="Extended"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                     Background="Transparent"
-                                     BorderThickness="0"
-                                     MouseDoubleClick="ThumbnailListBox_MouseDoubleClick"
-                                     PreviewMouseLeftButtonDown="FileList_PreviewMouseLeftButtonDown"
-                                     MouseMove="FileList_MouseMove"
-                                     AllowDrop="True"
-                                     DragOver="ThumbnailList_DragOver"
-                                     Drop="ThumbnailList_Drop">
-                                <ListBox.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel Orientation="Horizontal"/>
-                                    </ItemsPanelTemplate>
-                                </ListBox.ItemsPanel>
-                                <ListBox.ItemTemplate>
-                                    <StaticResource ResourceKey="ThumbnailItemTemplate"/>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Grid>
-                    </Border>
                 </Grid>
             </Grid>
         </Grid>

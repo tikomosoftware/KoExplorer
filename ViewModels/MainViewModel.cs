@@ -736,15 +736,25 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void ToggleFolderTree()
+    {
+        IsFolderTreeVisible = !IsFolderTreeVisible;
+    }
+
+    [RelayCommand]
     private void ToggleThumbnailPanel()
     {
         IsThumbnailPanelVisible = !IsThumbnailPanelVisible;
+        if (!IsThumbnailPanelVisible && !IsPreviewVisible)
+            IsPreviewVisible = true;
     }
 
     [RelayCommand]
     private void TogglePreview()
     {
         IsPreviewVisible = !IsPreviewVisible;
+        if (!IsPreviewVisible && !IsThumbnailPanelVisible)
+            IsThumbnailPanelVisible = true;
     }
 
     [RelayCommand]
