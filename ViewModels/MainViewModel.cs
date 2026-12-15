@@ -26,6 +26,8 @@ public partial class MainViewModel : ObservableObject
     private AppSettings _settings = new();
     private string _currentFolderPath = string.Empty; // 現在のフォルダパス
     private bool _isUpdatingSelection = false; // 選択更新中フラグ
+    private int _folderLoadVersion;
+    private int _imageLoadVersion;
 
     /// <summary>現在のフォルダパス（アドレスバー用）</summary>
     [ObservableProperty]
@@ -319,26 +321,46 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        var folderLoadVersion = ++_folderLoadVersion;
+        ++_imageLoadVersion;
         _currentFolderPath = folderPath;
         AddressBarPath = folderPath;
         StatusText = "ファイルを読み込み中...";
 
         // 画像ファイル取得（画像表示用）
-        _imageFiles = await _fileSystemService.GetImageFilesAsync(folderPath);
+        var imageFiles = await _fileSystemService.GetImageFilesAsync(folderPath);
+        if (folderLoadVersion != _folderLoadVersion) return;
+        _imageFiles = imageFiles;
         TotalImages = _imageFiles.Count;
 
-        // サブフォルダとファイルを取得
-        var subFolders = await _fileSystemService.GetSubFoldersAsync(folderPath);
-        var allFiles = await _fileSystemService.GetAllFilesAsync(folderPath);
-
-        // サムネイルアイテムを生成（フォルダ + ファイル）
-        await GenerateFolderAndFileThumbnailsAsync(subFolders, allFiles);
-
-        // 画像がある場合は最初の画像を表示
+        // サムネイルの生成を待たずに最初の画像を表示する。
+        ThumbnailItems.Clear();
         if (_imageFiles.Count > 0)
         {
             _internalImageIndex = 0;
             await LoadCurrentImageAsync();
+            if (folderLoadVersion != _folderLoadVersion) return;
+        }
+        else
+        {
+            _internalImageIndex = -1;
+            CurrentImageSource = null;
+            CurrentImageInfo = null;
+        }
+
+        // サブフォルダとファイルを取得
+        var subFolders = await _fileSystemService.GetSubFoldersAsync(folderPath);
+        if (folderLoadVersion != _folderLoadVersion) return;
+        var allFiles = await _fileSystemService.GetAllFilesAsync(folderPath);
+        if (folderLoadVersion != _folderLoadVersion) return;
+
+        // サムネイルアイテムを生成（フォルダ + ファイル）
+        await GenerateFolderAndFileThumbnailsAsync(subFolders, allFiles, folderLoadVersion);
+        if (folderLoadVersion != _folderLoadVersion) return;
+
+        // 画像がある場合は最初の画像を表示
+        if (_imageFiles.Count > 0)
+        {
             StatusText = $"{subFolders.Count}個のフォルダ、{_imageFiles.Count}個の画像、{allFiles.Count}個のファイル";
         }
         else
@@ -356,7 +378,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>
     /// フォルダとファイルのサムネイル生成
     /// </summary>
-    private async Task GenerateFolderAndFileThumbnailsAsync(List<string> folders, List<string> files)
+    private async Task GenerateFolderAndFileThumbnailsAsync(List<string> folders, List<string> files, int folderLoadVersion)
     {
         ThumbnailItems.Clear();
 
@@ -417,10 +439,19 @@ public partial class MainViewModel : ObservableObject
 
                 Application.Current.Dispatcher.Invoke(() => ThumbnailItems.Add(item));
 
+                if (_internalImageIndex >= 0 && _internalImageIndex < _imageFiles.Count &&
+                    filePath == _imageFiles[_internalImageIndex])
+                {
+                    _isUpdatingSelection = true;
+                    SelectedThumbnail = item;
+                    _isUpdatingSelection = false;
+                }
+
                 var thumbnail = await _thumbnailService.GenerateThumbnailAsync(filePath, ThumbnailSize);
 
                 Application.Current.Dispatcher.Invoke(() =>
                 {
+                    if (folderLoadVersion != _folderLoadVersion) return;
                     item.ThumbnailSource = thumbnail;
                     item.IsLoading = false;
                     item.HasError = thumbnail == null;
@@ -447,11 +478,13 @@ public partial class MainViewModel : ObservableObject
         ErrorMessage = string.Empty;
 
         var filePath = _imageFiles[_internalImageIndex];
+        var imageLoadVersion = ++_imageLoadVersion;
 
         try
         {
             // 画像読み込み
             var imageSource = await _imageLoader.LoadImageAsync(filePath);
+            if (imageLoadVersion != _imageLoadVersion) return;
             if (imageSource == null)
             {
                 HasError = true;
@@ -462,7 +495,9 @@ public partial class MainViewModel : ObservableObject
             CurrentImageSource = imageSource;
 
             // 画像情報取得
-            CurrentImageInfo = await _imageLoader.GetImageInfoAsync(filePath);
+            var imageInfo = await _imageLoader.GetImageInfoAsync(filePath);
+            if (imageLoadVersion != _imageLoadVersion) return;
+            CurrentImageInfo = imageInfo;
 
             // インデックス更新（表示用は1始まり）
             CurrentImageIndex = _internalImageIndex + 1;
@@ -490,6 +525,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            if (imageLoadVersion != _imageLoadVersion) return;
             HasError = true;
             ErrorMessage = $"エラー: {ex.Message}";
         }

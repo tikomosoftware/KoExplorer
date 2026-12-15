@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private WindowState _previousWindowState;
     private WindowStyle _previousWindowStyle;
     private ResizeMode _previousResizeMode;
+    private readonly Dictionary<FolderTreeNode, Task> _folderLoads = new();
 
     /// <summary>
     /// デバッグログを追加
@@ -82,7 +83,7 @@ public partial class MainWindow : Window
         viewModel.OnRestoreTreeRequested += (path) =>
         {
             // ツリーのレイアウトが完了してから展開する
-            Dispatcher.InvokeAsync(() => ExpandTreeToPath(path),
+            Dispatcher.InvokeAsync(async () => await ExpandTreeToPathAsync(path),
                 System.Windows.Threading.DispatcherPriority.Loaded);
         };
         
@@ -263,80 +264,80 @@ public partial class MainWindow : Window
     /// <summary>
     /// TreeViewItem展開時のイベント
     /// </summary>
-    private void TreeViewItem_Expanded(object sender, RoutedEventArgs e)
+    private async void TreeViewItem_Expanded(object sender, RoutedEventArgs e)
     {
         if (sender is TreeViewItem item && item.DataContext is FolderTreeNode node)
         {
-            LoadSubFolders(node);
+            await LoadSubFoldersAsync(node);
         }
     }
 
     /// <summary>
     /// サブフォルダを読み込む
     /// </summary>
-    private void LoadSubFolders(FolderTreeNode node)
+    private Task LoadSubFoldersAsync(FolderTreeNode node)
     {
-        // すでに読み込み済みの場合はスキップ
-        if (node.Children.Count > 0 && node.Children[0].Name != "読み込み中...")
-            return;
+        if (string.IsNullOrEmpty(node.FullPath) || node.Children.Count == 0 ||
+            node.Children[0].Name != "読み込み中...")
+            return Task.CompletedTask;
 
-        node.Children.Clear();
+        if (_folderLoads.TryGetValue(node, out var existing))
+            return existing;
 
-        if (string.IsNullOrEmpty(node.FullPath))
-            return;
+        var task = LoadSubFoldersCoreAsync(node);
+        _folderLoads[node] = task;
+        return task;
+    }
 
+    /// <summary>
+    /// サブフォルダをバックグラウンドで列挙する
+    /// </summary>
+    private async Task LoadSubFoldersCoreAsync(FolderTreeNode node)
+    {
+        // 呼び出し元が進行中のタスクを登録してから処理を開始する。
+        await Task.Yield();
         try
         {
-            var directories = Directory.GetDirectories(node.FullPath);
-            foreach (var dir in directories)
+            var folders = await Task.Run(() =>
             {
-                try
+                var result = new List<(string Name, string Path, bool HasChildren)>();
+                foreach (var path in Directory.EnumerateDirectories(node.FullPath))
                 {
-                    var dirInfo = new DirectoryInfo(dir);
-                    // 隠しフォルダやシステムフォルダをスキップ
-                    if ((dirInfo.Attributes & FileAttributes.Hidden) == FileAttributes.Hidden ||
-                        (dirInfo.Attributes & FileAttributes.System) == FileAttributes.System)
-                        continue;
-
-                    var childNode = new FolderTreeNode
+                    try
                     {
-                        Name = dirInfo.Name,
-                        FullPath = dirInfo.FullName,
-                        Icon = "Resources/Icons/folder.png"
-                    };
+                        var info = new DirectoryInfo(path);
+                        if ((info.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0)
+                            continue;
 
-                    // サブフォルダがあるかチェック（ダミーノードを追加）
-                    if (HasSubFolders(dirInfo.FullName))
-                    {
-                        childNode.Children.Add(new FolderTreeNode { Name = "読み込み中..." });
+                        bool hasChildren;
+                        try { hasChildren = Directory.EnumerateDirectories(path).Any(); }
+                        catch { hasChildren = false; }
+                        result.Add((info.Name, info.FullName, hasChildren));
                     }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"フォルダ取得エラー: {path}, {ex.Message}");
+                    }
+                }
+                return result;
+            });
 
-                    node.Children.Add(childNode);
-                }
-                catch
-                {
-                    // アクセス権限がない場合などはスキップ
-                }
+            node.Children.Clear();
+            foreach (var folder in folders)
+            {
+                var child = new FolderTreeNode { Name = folder.Name, FullPath = folder.Path, Icon = "Resources/Icons/folder.png" };
+                if (folder.HasChildren)
+                    child.Children.Add(new FolderTreeNode { Name = "読み込み中..." });
+                node.Children.Add(child);
             }
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"サブフォルダ読み込みエラー: {ex.Message}");
         }
-    }
-
-    /// <summary>
-    /// サブフォルダが存在するかチェック
-    /// </summary>
-    private bool HasSubFolders(string path)
-    {
-        try
+        finally
         {
-            return Directory.GetDirectories(path).Length > 0;
-        }
-        catch
-        {
-            return false;
+            _folderLoads.Remove(node);
         }
     }
 
@@ -471,7 +472,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// 指定パスのTreeViewItemを展開・選択
     /// </summary>
-    public void ExpandTreeToPath(string targetPath)
+    public async Task ExpandTreeToPathAsync(string targetPath)
     {
         if (string.IsNullOrEmpty(targetPath))
             return;
@@ -482,7 +483,7 @@ public partial class MainWindow : Window
             var container = FolderTreeView.ItemContainerGenerator.ContainerFromItem(item) as TreeViewItem;
             if (container != null)
             {
-                if (ExpandTreeViewItemToPath(container, targetPath))
+                if (await ExpandTreeViewItemToPathAsync(container, targetPath))
                 {
                     return;
                 }
@@ -530,7 +531,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// フォルダを開くボタンクリック
     /// </summary>
-    private void OpenFolderButton_Click(object sender, RoutedEventArgs e)
+    private async void OpenFolderButton_Click(object sender, RoutedEventArgs e)
     {
         // フォルダ選択ダイアログ
         var dialog = new Microsoft.Win32.OpenFileDialog
@@ -554,13 +555,13 @@ public partial class MainWindow : Window
 
         // 左ペインのツリーを展開・選択するだけ
         // → FolderTreeView_SelectedItemChanged が発火して右ペインも更新される
-        ExpandTreeToPath(folderPath);
+        await ExpandTreeToPathAsync(folderPath);
     }
 
     /// <summary>
     /// テストボタンクリック
     /// </summary>
-    private void TestTreeButton_Click(object sender, RoutedEventArgs e)
+    private async void TestTreeButton_Click(object sender, RoutedEventArgs e)
     {
 #if DEBUG
         // テスト用パス
@@ -587,7 +588,7 @@ public partial class MainWindow : Window
         }
 
         // ツリーを展開
-        ExpandTreeToPath(testPath);
+        await ExpandTreeToPathAsync(testPath);
 
         if (DataContext is MainViewModel vm3)
         {
@@ -601,7 +602,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// TreeViewItemを再帰的に展開して目的のパスを選択
     /// </summary>
-    private bool ExpandTreeViewItemToPath(TreeViewItem treeViewItem, string targetPath)
+    private async Task<bool> ExpandTreeViewItemToPathAsync(TreeViewItem treeViewItem, string targetPath)
     {
         if (treeViewItem.DataContext is FolderTreeNode node)
         {
@@ -638,7 +639,7 @@ public partial class MainWindow : Window
                     treeViewItem.IsExpanded = true;
                     
                     // 子ノードを読み込む（遅延読み込み対応）
-                    LoadSubFolders(node);
+                    await LoadSubFoldersAsync(node);
                     AddDebugLog($"子ノード数: {node.Children.Count}");
                     
                     // ItemContainerGeneratorを更新
@@ -652,7 +653,7 @@ public partial class MainWindow : Window
                         if (childContainer != null)
                         {
                             childContainerCount++;
-                            if (ExpandTreeViewItemToPath(childContainer, targetPath))
+                            if (await ExpandTreeViewItemToPathAsync(childContainer, targetPath))
                             {
                                 return true;
                             }
@@ -682,7 +683,7 @@ public partial class MainWindow : Window
                     var childContainer = treeViewItem.ItemContainerGenerator.ContainerFromItem(childItem) as TreeViewItem;
                     if (childContainer != null)
                     {
-                        if (ExpandTreeViewItemToPath(childContainer, targetPath))
+                        if (await ExpandTreeViewItemToPathAsync(childContainer, targetPath))
                         {
                             return true;
                         }
