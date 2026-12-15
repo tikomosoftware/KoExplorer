@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private ResizeMode _previousResizeMode;
     private readonly Dictionary<FolderTreeNode, Task> _folderLoads = new();
     private bool _thumbnailPriorityUpdatePending;
+    private bool _folderTreeHorizontalRestorePending;
 
     /// <summary>
     /// デバッグログを追加
@@ -324,6 +325,21 @@ public partial class MainWindow : Window
                 viewModel.LoadFolderCommand.Execute(node);
             }
         }
+    }
+
+    private void FolderTreeView_RequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)
+    {
+        // 選択項目を縦方向に表示する標準動作は残し、横位置だけを維持する。
+        if (_folderTreeHorizontalRestorePending || sender is not TreeView tree) return;
+        var scrollViewer = FindVisualChild<ScrollViewer>(tree);
+        if (scrollViewer == null) return;
+        var horizontalOffset = scrollViewer.HorizontalOffset;
+        _folderTreeHorizontalRestorePending = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+        {
+            scrollViewer.ScrollToHorizontalOffset(horizontalOffset);
+            _folderTreeHorizontalRestorePending = false;
+        }));
     }
 
     /// <summary>

@@ -324,6 +324,7 @@
                               x:Name="FolderTreeView" 
                               ItemsSource="{Binding FolderTree}"
                               SelectedItemChanged="FolderTreeView_SelectedItemChanged"
+                              RequestBringIntoView="FolderTreeView_RequestBringIntoView"
                               Background="Transparent"
                               BorderThickness="0"
                               Padding="5"
