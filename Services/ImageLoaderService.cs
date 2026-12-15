@@ -31,6 +31,13 @@ public interface IImageLoaderService
 /// </summary>
 public class ImageLoaderService : IImageLoaderService
 {
+    private const long CacheLimitBytes = 96L * 1024 * 1024;
+    private readonly object _cacheLock = new();
+    private readonly Dictionary<string, LinkedListNode<CacheEntry>> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly LinkedList<CacheEntry> _cacheOrder = new();
+    private long _cacheBytes;
+    private sealed record CacheEntry(string Path, long ModifiedTicks, long FileSize, long Bytes, BitmapSource Image);
+
     private static readonly string[] SupportedExtensions = 
     {
         ".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tiff", ".tif", ".ico", ".svg"
@@ -45,16 +52,48 @@ public class ImageLoaderService : IImageLoaderService
         {
             return await Task.Run(() =>
             {
-                var extension = Path.GetExtension(filePath).ToLowerInvariant();
+                var fileInfo = new FileInfo(filePath);
+                if (!fileInfo.Exists) return null;
+                var modifiedTicks = fileInfo.LastWriteTimeUtc.Ticks;
+                var fileSize = fileInfo.Length;
+                lock (_cacheLock)
+                {
+                    if (_cache.TryGetValue(filePath, out var entry))
+                    {
+                        if (entry.Value.ModifiedTicks == modifiedTicks && entry.Value.FileSize == fileSize)
+                        {
+                            _cacheOrder.Remove(entry);
+                            _cacheOrder.AddFirst(entry);
+                            return entry.Value.Image;
+                        }
+                        RemoveCached(entry);
+                    }
+                }
 
-                if (extension == ".svg")
+                var extension = Path.GetExtension(filePath).ToLowerInvariant();
+                var image = extension == ".svg" ? LoadSvgImage(filePath) : LoadBitmapImage(filePath);
+                if (image == null) return null;
+
+                // 読み込み中に更新されたファイルはキャッシュしない。
+                fileInfo.Refresh();
+                if (fileInfo.Exists && fileInfo.LastWriteTimeUtc.Ticks == modifiedTicks && fileInfo.Length == fileSize)
                 {
-                    return LoadSvgImage(filePath);
+                    var bytesPerPixel = Math.Max(4L, (image.Format.BitsPerPixel + 7L) / 8L);
+                    var bytes = (long)image.PixelWidth * image.PixelHeight * bytesPerPixel;
+                    if (bytes > 0 && bytes <= CacheLimitBytes)
+                    {
+                        lock (_cacheLock)
+                        {
+                            if (_cache.TryGetValue(filePath, out var previous)) RemoveCached(previous);
+                            while (_cacheBytes + bytes > CacheLimitBytes && _cacheOrder.Last is { } oldest)
+                                RemoveCached(oldest);
+                            var entry = _cacheOrder.AddFirst(new CacheEntry(filePath, modifiedTicks, fileSize, bytes, image));
+                            _cache.Add(filePath, entry);
+                            _cacheBytes += bytes;
+                        }
+                    }
                 }
-                else
-                {
-                    return LoadBitmapImage(filePath);
-                }
+                return image;
             });
         }
         catch (Exception ex)
@@ -62,6 +101,13 @@ public class ImageLoaderService : IImageLoaderService
             System.Diagnostics.Debug.WriteLine($"画像読み込みエラー: {filePath}, {ex.Message}");
             return null;
         }
+    }
+
+    private void RemoveCached(LinkedListNode<CacheEntry> entry)
+    {
+        _cache.Remove(entry.Value.Path);
+        _cacheOrder.Remove(entry);
+        _cacheBytes -= entry.Value.Bytes;
     }
 
     /// <summary>
@@ -73,6 +119,7 @@ public class ImageLoaderService : IImageLoaderService
         {
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
+            bitmap.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.UriSource = new Uri(filePath, UriKind.Absolute);
             bitmap.EndInit();

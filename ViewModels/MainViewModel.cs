@@ -29,6 +29,8 @@ public partial class MainViewModel : ObservableObject
     private bool _isUpdatingSelection = false; // 選択更新中フラグ
     private int _folderLoadVersion;
     private int _imageLoadVersion;
+    private (string Path, int Version)? _pendingPrefetch;
+    private bool _prefetchRunning;
     private Action<IReadOnlyList<ThumbnailItem>>? _prioritizeThumbnails;
 
     public void PrioritizeVisibleThumbnails(IReadOnlyList<ThumbnailItem> items)
@@ -330,6 +332,7 @@ public partial class MainViewModel : ObservableObject
 
         var folderLoadVersion = ++_folderLoadVersion;
         _prioritizeThumbnails = null;
+        _pendingPrefetch = null;
         ++_imageLoadVersion;
         _currentFolderPath = folderPath;
         AddressBarPath = folderPath;
@@ -611,12 +614,53 @@ public partial class MainViewModel : ObservableObject
             }
 
             StatusText = $"{Path.GetFileName(filePath)} を表示中";
+            QueueNextImagePrefetch(imageLoadVersion);
         }
         catch (Exception ex)
         {
             if (imageLoadVersion != _imageLoadVersion) return;
             HasError = true;
             ErrorMessage = $"エラー: {ex.Message}";
+        }
+    }
+
+    private void QueueNextImagePrefetch(int imageLoadVersion)
+    {
+        _pendingPrefetch = _internalImageIndex + 1 < _imageFiles.Count
+            ? (_imageFiles[_internalImageIndex + 1], imageLoadVersion)
+            : null;
+        if (!_prefetchRunning && _pendingPrefetch != null)
+            _ = PrefetchNextImageAsync();
+    }
+
+    private async Task PrefetchNextImageAsync()
+    {
+        _prefetchRunning = true;
+        try
+        {
+            while (_pendingPrefetch is { } request)
+            {
+                _pendingPrefetch = null;
+                try
+                {
+                    var info = await _imageLoader.GetImageInfoAsync(request.Path);
+                    // 大きすぎる画像は先読みせず、選択されたときに読み込む。
+                    if (request.Version == _imageLoadVersion && info != null &&
+                        info.Width > 0 && info.Height > 0 &&
+                        (long)info.Width * info.Height * 4 <= 48L * 1024 * 1024)
+                    {
+                        await _imageLoader.LoadImageAsync(request.Path);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"画像の先読みエラー: {request.Path}, {ex.Message}");
+                }
+            }
+        }
+        finally
+        {
+            _prefetchRunning = false;
         }
     }
 
