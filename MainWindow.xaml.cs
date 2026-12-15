@@ -201,6 +201,28 @@ public partial class MainWindow : Window
                        ThumbnailListBox2?.IsVisible == true ? ThumbnailListBox2 : null;
             if (list == null || list.Items.Count == 0 || DataContext is not MainViewModel vm) return;
 
+            if (list == ThumbnailListBox)
+            {
+                // 横スクロールの仮想化パネルでは生成済みコンテナだけを調べる。
+                var panel = FindVisualChild<VirtualizingStackPanel>(list);
+                if (panel == null) return;
+                var visibleItems = new List<ThumbnailItem>();
+                foreach (UIElement child in panel.Children)
+                {
+                    if (child is not FrameworkElement container || !container.IsArrangeValid) continue;
+                    try
+                    {
+                        var bounds = container.TransformToAncestor(list).TransformBounds(new Rect(container.RenderSize));
+                        if (bounds.Right >= -bounds.Width && bounds.Left <= list.ActualWidth + bounds.Width &&
+                            list.ItemContainerGenerator.ItemFromContainer(container) is ThumbnailItem item)
+                            visibleItems.Add(item);
+                    }
+                    catch (InvalidOperationException) { }
+                }
+                vm.PrioritizeVisibleThumbnails(visibleItems);
+                return;
+            }
+
             // WrapPanel の項目は行の順に並ぶため、画面上下の位置を二分探索する。
             bool TryGetBounds(int index, out Rect bounds)
             {
@@ -239,6 +261,18 @@ public partial class MainWindow : Window
                 if (list.Items[index] is ThumbnailItem item) visible.Add(item);
             vm.PrioritizeVisibleThumbnails(visible);
         }));
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var index = 0; index < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, index);
+            if (child is T match) return match;
+            var descendant = FindVisualChild<T>(child);
+            if (descendant != null) return descendant;
+        }
+        return null;
     }
 
     /// <summary>

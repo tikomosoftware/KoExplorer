@@ -655,7 +655,11 @@
                                      ItemsSource="{Binding ThumbnailItems}"
                                      SelectedItem="{Binding SelectedThumbnail}"
                                      SelectionMode="Extended"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                     ScrollViewer.CanContentScroll="True"
+                                     VirtualizingPanel.IsVirtualizing="True"
+                                     VirtualizingPanel.VirtualizationMode="Recycling"
                                      Background="Transparent"
                                      BorderThickness="0"
                                      MouseDoubleClick="ThumbnailListBox_MouseDoubleClick"
@@ -680,7 +684,7 @@
                                 </ListBox.ContextMenu>
                                 <ListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <WrapPanel Orientation="Horizontal"/>
+                                        <VirtualizingStackPanel Orientation="Horizontal"/>
                                     </ItemsPanelTemplate>
                                 </ListBox.ItemsPanel>
                                 <ListBox.ItemTemplate>
