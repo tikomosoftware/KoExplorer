@@ -29,6 +29,12 @@ public partial class MainViewModel : ObservableObject
     private bool _isUpdatingSelection = false; // 選択更新中フラグ
     private int _folderLoadVersion;
     private int _imageLoadVersion;
+    private Action<IReadOnlyList<ThumbnailItem>>? _prioritizeThumbnails;
+
+    public void PrioritizeVisibleThumbnails(IReadOnlyList<ThumbnailItem> items)
+    {
+        _prioritizeThumbnails?.Invoke(items);
+    }
 
     /// <summary>現在のフォルダパス（アドレスバー用）</summary>
     [ObservableProperty]
@@ -323,6 +329,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         var folderLoadVersion = ++_folderLoadVersion;
+        _prioritizeThumbnails = null;
         ++_imageLoadVersion;
         _currentFolderPath = folderPath;
         AddressBarPath = folderPath;
@@ -440,12 +447,35 @@ public partial class MainViewModel : ObservableObject
             SingleWriter = true,
             SingleReader = false
         });
+        var priority = new Queue<ThumbnailItem>();
+        var claimed = new HashSet<ThumbnailItem>();
+        Action<IReadOnlyList<ThumbnailItem>> prioritize = visibleItems =>
+        {
+            priority.Clear();
+            foreach (var item in visibleItems)
+            {
+                if (!item.IsFolder && item.IsLoading && !claimed.Contains(item))
+                    priority.Enqueue(item);
+            }
+        };
+        _prioritizeThumbnails = prioritize;
 
         async Task LoadThumbnailsAsync()
         {
-            await foreach (var item in queue.Reader.ReadAllAsync())
+            while (await queue.Reader.WaitToReadAsync())
             {
                 if (folderLoadVersion != _folderLoadVersion) return;
+                ThumbnailItem? item = null;
+                while (priority.Count > 0 && item == null)
+                {
+                    var candidate = priority.Dequeue();
+                    if (claimed.Add(candidate)) item = candidate;
+                }
+                if (item == null)
+                {
+                    if (!queue.Reader.TryRead(out item)) continue;
+                    if (!claimed.Add(item)) continue;
+                }
                 try
                 {
                     var thumbnail = await _thumbnailService.GenerateThumbnailAsync(
@@ -520,6 +550,8 @@ public partial class MainViewModel : ObservableObject
         {
             queue.Writer.TryComplete();
             await Task.WhenAll(workers);
+            if (_prioritizeThumbnails == prioritize)
+                _prioritizeThumbnails = null;
         }
     }
 

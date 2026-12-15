@@ -649,6 +649,9 @@
                             <!-- サムネイルリスト -->
                             <ListBox Grid.Row="1" 
                                      x:Name="ThumbnailListBox"
+                                     ScrollViewer.ScrollChanged="ThumbnailList_ScrollChanged"
+                                     IsVisibleChanged="ThumbnailList_IsVisibleChanged"
+                                     SizeChanged="ThumbnailList_SizeChanged"
                                      ItemsSource="{Binding ThumbnailItems}"
                                      SelectedItem="{Binding SelectedThumbnail}"
                                      SelectionMode="Extended"
@@ -730,6 +733,9 @@
                             <!-- サムネイルリスト -->
                             <ListBox Grid.Row="1" 
                                      x:Name="ThumbnailListBox2"
+                                     ScrollViewer.ScrollChanged="ThumbnailList_ScrollChanged"
+                                     IsVisibleChanged="ThumbnailList_IsVisibleChanged"
+                                     SizeChanged="ThumbnailList_SizeChanged"
                                      ItemsSource="{Binding ThumbnailItems}"
                                      SelectedItem="{Binding SelectedThumbnail}"
                                      SelectionMode="Extended"

@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private WindowStyle _previousWindowStyle;
     private ResizeMode _previousResizeMode;
     private readonly Dictionary<FolderTreeNode, Task> _folderLoads = new();
+    private bool _thumbnailPriorityUpdatePending;
 
     /// <summary>
     /// デバッグログを追加
@@ -181,6 +182,63 @@ public partial class MainWindow : Window
             
             AddSelectionHandlerToListBoxes(child);
         }
+    }
+
+    private void ThumbnailList_ScrollChanged(object sender, ScrollChangedEventArgs e) => ScheduleThumbnailPriorityUpdate();
+
+    private void ThumbnailList_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) => ScheduleThumbnailPriorityUpdate();
+
+    private void ThumbnailList_SizeChanged(object sender, SizeChangedEventArgs e) => ScheduleThumbnailPriorityUpdate();
+
+    private void ScheduleThumbnailPriorityUpdate()
+    {
+        if (_thumbnailPriorityUpdatePending) return;
+        _thumbnailPriorityUpdatePending = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+        {
+            _thumbnailPriorityUpdatePending = false;
+            var list = ThumbnailListBox?.IsVisible == true ? ThumbnailListBox :
+                       ThumbnailListBox2?.IsVisible == true ? ThumbnailListBox2 : null;
+            if (list == null || list.Items.Count == 0 || DataContext is not MainViewModel vm) return;
+
+            // WrapPanel の項目は行の順に並ぶため、画面上下の位置を二分探索する。
+            bool TryGetBounds(int index, out Rect bounds)
+            {
+                bounds = Rect.Empty;
+                if (list.ItemContainerGenerator.ContainerFromIndex(index) is not FrameworkElement container ||
+                    !container.IsArrangeValid) return false;
+                try
+                {
+                    bounds = container.TransformToAncestor(list).TransformBounds(new Rect(container.RenderSize));
+                    return true;
+                }
+                catch (InvalidOperationException) { return false; }
+            }
+
+            if (!TryGetBounds(0, out var firstBounds)) return;
+            var margin = firstBounds.Height;
+            int FindFirst(Func<Rect, bool> predicate)
+            {
+                var low = 0;
+                var high = list.Items.Count;
+                while (low < high)
+                {
+                    var mid = low + (high - low) / 2;
+                    if (!TryGetBounds(mid, out var bounds)) return -1;
+                    if (predicate(bounds)) high = mid;
+                    else low = mid + 1;
+                }
+                return low;
+            }
+
+            var start = FindFirst(bounds => bounds.Bottom >= -margin);
+            var end = FindFirst(bounds => bounds.Top > list.ActualHeight + margin);
+            if (start < 0 || end < 0) return;
+            var visible = new List<ThumbnailItem>();
+            for (var index = start; index < end; index++)
+                if (list.Items[index] is ThumbnailItem item) visible.Add(item);
+            vm.PrioritizeVisibleThumbnails(visible);
+        }));
     }
 
     /// <summary>
