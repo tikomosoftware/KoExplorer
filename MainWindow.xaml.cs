@@ -318,7 +318,8 @@ public partial class MainWindow : Window
     {
         if (DataContext is MainViewModel viewModel && e.NewValue is FolderTreeNode node)
         {
-            if (!string.IsNullOrEmpty(node.FullPath))
+            if (!string.IsNullOrEmpty(node.FullPath) &&
+                !string.Equals(node.FullPath, viewModel.RequestedFolderPath, StringComparison.OrdinalIgnoreCase))
             {
                 viewModel.LoadFolderCommand.Execute(node);
             }
@@ -369,12 +370,12 @@ public partial class MainWindow : Window
     /// </summary>
     private Task LoadSubFoldersAsync(FolderTreeNode node)
     {
+        if (_folderLoads.TryGetValue(node, out var existing))
+            return existing;
+
         if (string.IsNullOrEmpty(node.FullPath) || node.Children.Count == 0 ||
             node.Children[0].Name != "読み込み中...")
             return Task.CompletedTask;
-
-        if (_folderLoads.TryGetValue(node, out var existing))
-            return existing;
 
         var task = LoadSubFoldersCoreAsync(node);
         _folderLoads[node] = task;
@@ -415,12 +416,15 @@ public partial class MainWindow : Window
             });
 
             node.Children.Clear();
-            foreach (var folder in folders)
+            for (var index = 0; index < folders.Count; index++)
             {
+                var folder = folders[index];
                 var child = new FolderTreeNode { Name = folder.Name, FullPath = folder.Path, Icon = "Resources/Icons/folder.png" };
                 if (folder.HasChildren)
                     child.Children.Add(new FolderTreeNode { Name = "読み込み中..." });
                 node.Children.Add(child);
+                if (index % 32 == 31)
+                    await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
             }
         }
         catch (Exception ex)
@@ -640,7 +644,7 @@ public partial class MainWindow : Window
         }
 
         var folderPath = Path.GetDirectoryName(dialog.FileName);
-        if (string.IsNullOrEmpty(folderPath) || !Directory.Exists(folderPath))
+        if (string.IsNullOrEmpty(folderPath) || !await Task.Run(() => Directory.Exists(folderPath)))
         {
             return;
         }

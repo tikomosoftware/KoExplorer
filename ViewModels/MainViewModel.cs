@@ -26,6 +26,7 @@ public partial class MainViewModel : ObservableObject
     private int _internalImageIndex = -1; // 内部用インデックス（0始まり）
     private AppSettings _settings = new();
     private string _currentFolderPath = string.Empty; // 現在のフォルダパス
+    public string RequestedFolderPath { get; private set; } = string.Empty;
     private bool _isUpdatingSelection = false; // 選択更新中フラグ
     private int _folderLoadVersion;
     private int _imageLoadVersion;
@@ -246,16 +247,19 @@ public partial class MainViewModel : ObservableObject
             });
 
             // 前回開いたフォルダを復元
-            if (!string.IsNullOrEmpty(_settings.LastOpenedFolder) &&
-                Directory.Exists(_settings.LastOpenedFolder))
+            if (_folderLoadVersion == 0 && !string.IsNullOrEmpty(_settings.LastOpenedFolder))
             {
-                await LoadFolderAsync(_settings.LastOpenedFolder);
-                StatusText = $"前回のフォルダを開きました: {_settings.LastOpenedFolder}";
+                var restorePath = _settings.LastOpenedFolder;
+                var restoreVersion = _folderLoadVersion + 1;
+                await LoadFolderAsync(restorePath);
+                if (restoreVersion != _folderLoadVersion ||
+                    !string.Equals(_currentFolderPath, restorePath, StringComparison.OrdinalIgnoreCase)) return;
+                StatusText = $"前回のフォルダを開きました: {restorePath}";
 
                 // ツリーを該当フォルダまで展開（UIスレッドで実行）
-                OnRestoreTreeRequested?.Invoke(_settings.LastOpenedFolder);
+                OnRestoreTreeRequested?.Invoke(restorePath);
             }
-            else
+            else if (_folderLoadVersion == 0)
             {
                 StatusText = "準備完了";
             }
@@ -288,7 +292,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>
     /// フォルダを読み込む
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task LoadFolderAsync(object? parameter)
     {
         string folderPath;
@@ -325,15 +329,22 @@ public partial class MainViewModel : ObservableObject
             folderPath = Path.GetDirectoryName(dialog.FileName) ?? string.Empty;
         }
 
-        if (string.IsNullOrEmpty(folderPath) || !Directory.Exists(folderPath))
-        {
-            return;
-        }
+        if (string.IsNullOrEmpty(folderPath)) return;
 
         var folderLoadVersion = ++_folderLoadVersion;
+        RequestedFolderPath = folderPath;
         _prioritizeThumbnails = null;
         _pendingPrefetch = null;
         ++_imageLoadVersion;
+        StatusText = "フォルダを確認中...";
+        var folderExists = await Task.Run(() => Directory.Exists(folderPath));
+        if (folderLoadVersion != _folderLoadVersion) return;
+        if (!folderExists)
+        {
+            RequestedFolderPath = _currentFolderPath;
+            StatusText = $"フォルダが見つかりません: {folderPath}";
+            return;
+        }
         _currentFolderPath = folderPath;
         AddressBarPath = folderPath;
         StatusText = "ファイルを読み込み中...";
@@ -1328,15 +1339,21 @@ public partial class MainViewModel : ObservableObject
         var path = AddressBarPath.Trim();
         if (string.IsNullOrEmpty(path)) return;
 
-        if (!Directory.Exists(path))
+        var previousVersion = _folderLoadVersion;
+        var exists = await Task.Run(() => Directory.Exists(path));
+        if (previousVersion != _folderLoadVersion) return;
+        if (!exists)
         {
             StatusText = $"フォルダが見つかりません: {path}";
             AddressBarPath = _currentFolderPath; // 元のパスに戻す
             return;
         }
 
+        var requestedVersion = _folderLoadVersion + 1;
         await LoadFolderAsync(path);
-        OnRestoreTreeRequested?.Invoke(path);
+        if (requestedVersion == _folderLoadVersion &&
+            string.Equals(_currentFolderPath, path, StringComparison.OrdinalIgnoreCase))
+            OnRestoreTreeRequested?.Invoke(path);
     }
 
     #endregion
