@@ -5,6 +5,9 @@ namespace KoExplorer.Models;
 /// </summary>
 public class AppSettings
 {
+    /// <summary>ダークモードを使用する</summary>
+    public bool IsDarkMode { get; set; }
+
     /// <summary>
     /// サムネイルサイズ
     /// </summary>

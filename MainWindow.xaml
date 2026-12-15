@@ -11,10 +11,13 @@
         MinHeight="600" MinWidth="1000"
         WindowStartupLocation="CenterScreen"
         Icon="Resources/app-icon.ico"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         Background="{DynamicResource WindowBackgroundBrush}">
 
     <Window.Resources>
-        <ContextMenu x:Key="FileContextMenu" x:Shared="False">
+        <ContextMenu x:Key="FileContextMenu" x:Shared="False"
+                     Background="{DynamicResource MenuBackgroundBrush}"
+                     Foreground="{DynamicResource TextPrimaryBrush}">
             <MenuItem Header="開く" Click="ContextMenu_Open_Click"/>
             <MenuItem Header="エクスプローラーで開く" Click="ContextMenu_Explorer_Click"/>
             <Separator/>
@@ -86,6 +89,8 @@
             </MenuItem>
 
             <MenuItem Header="表示(_V)">
+                <MenuItem Header="ダークモード" IsCheckable="True" IsChecked="{Binding IsDarkMode, Mode=TwoWay}"/>
+                <Separator/>
                 <MenuItem Header="フルスクリーン(_F)" Command="{Binding ToggleFullScreenCommand}" InputGestureText="F11" IsCheckable="True" IsChecked="{Binding IsFullScreen}"/>
                 <Separator/>
                 <MenuItem Header="ズーム(_Z)">
@@ -146,16 +151,16 @@
             <Separator/>
             <Button Command="{Binding PreviousImageCommand}" ToolTip="前の画像 (←)" Padding="8,6">
                 <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z" 
-                      Fill="#424242" Stretch="Uniform" Width="16" Height="16"/>
+                      Fill="{DynamicResource IconBrush}" Stretch="Uniform" Width="16" Height="16"/>
             </Button>
             <Button Command="{Binding NextImageCommand}" ToolTip="次の画像 (→)" Padding="8,6">
                 <Path Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" 
-                      Fill="#424242" Stretch="Uniform" Width="16" Height="16"/>
+                      Fill="{DynamicResource IconBrush}" Stretch="Uniform" Width="16" Height="16"/>
             </Button>
             <Separator/>
             <Button Command="{Binding ZoomOutCommand}" ToolTip="縮小 (Ctrl+-)" Padding="8,6">
                 <Path Data="M19,13H5V11H19V13Z" 
-                      Fill="#424242" Stretch="Uniform" Width="16" Height="16"/>
+                      Fill="{DynamicResource IconBrush}" Stretch="Uniform" Width="16" Height="16"/>
             </Button>
             <TextBlock Text="{Binding ZoomPercentage, StringFormat={}{0:F0}%}" 
                        VerticalAlignment="Center" 
@@ -163,31 +168,31 @@
                        MinWidth="50" 
                        TextAlignment="Center"
                        FontSize="12"
-                       Foreground="#424242"/>
+                       Foreground="{DynamicResource TextPrimaryBrush}"/>
             <Button Command="{Binding ZoomInCommand}" ToolTip="拡大 (Ctrl++)" Padding="8,6">
                 <Path Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z" 
-                      Fill="#424242" Stretch="Uniform" Width="16" Height="16"/>
+                      Fill="{DynamicResource IconBrush}" Stretch="Uniform" Width="16" Height="16"/>
             </Button>
             <Button Command="{Binding FitToWindowCommand}" ToolTip="ウィンドウにフィット (F)" Padding="8,6">
                 <Path Data="M9,9V15H15V9M7,3H17A2,2 0 0,1 19,5V19A2,2 0 0,1 17,21H7A2,2 0 0,1 5,19V5A2,2 0 0,1 7,3Z" 
-                      Fill="#424242" Stretch="Uniform" Width="16" Height="16"/>
+                      Fill="{DynamicResource IconBrush}" Stretch="Uniform" Width="16" Height="16"/>
             </Button>
             <Button Command="{Binding FitToWidthCommand}" ToolTip="幅に合わせる (W)" Padding="8,6">
                 <Grid Width="16" Height="16">
                     <Path Data="M3,7 L3,17 M21,7 L21,17" 
-                          Stroke="#424242" StrokeThickness="2" Stretch="Uniform"/>
+                          Stroke="{DynamicResource IconBrush}" StrokeThickness="2" Stretch="Uniform"/>
                     <Path Data="M7,12 L17,12 M7,10 L7,14 M17,10 L17,14" 
-                          Stroke="#0078D4" StrokeThickness="2" Stretch="Uniform"/>
+                          Stroke="{DynamicResource AccentIconBrush}" StrokeThickness="2" Stretch="Uniform"/>
                 </Grid>
             </Button>
             <Button Command="{Binding ActualSizeCommand}" ToolTip="実寸表示 (1)" Padding="8,6">
                 <Path Data="M3,3H21V21H3V3M5,5V19H19V5H5M7,7H17V17H7V7Z" 
-                      Fill="#424242" Stretch="Uniform" Width="16" Height="16"/>
+                      Fill="{DynamicResource IconBrush}" Stretch="Uniform" Width="16" Height="16"/>
             </Button>
             <Separator/>
             <Button Command="{Binding ToggleFullScreenCommand}" ToolTip="フルスクリーン (F11)" Padding="8,6">
                 <Path Data="M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z" 
-                      Fill="#424242" Stretch="Uniform" Width="16" Height="16"/>
+                      Fill="{DynamicResource IconBrush}" Stretch="Uniform" Width="16" Height="16"/>
             </Button>
             <Separator/>
             <!-- プレビュー表示切り替え -->
@@ -197,13 +202,13 @@
                         <Setter Property="Background" Value="Transparent"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsPreviewVisible}" Value="True">
-                                <Setter Property="Background" Value="#E3F2FD"/>
+                                <Setter Property="Background" Value="{DynamicResource SelectedControlBrush}"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Button.Style>
                 <Path Data="M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5Z" 
-                      Fill="#0078D4" Stretch="Uniform" Width="16" Height="16"/>
+                      Fill="{DynamicResource AccentIconBrush}" Stretch="Uniform" Width="16" Height="16"/>
             </Button>
             <Separator/>
             <!-- 表示モード切り替え -->
@@ -213,13 +218,13 @@
                         <Setter Property="Background" Value="Transparent"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsDetailViewMode}" Value="True">
-                                <Setter Property="Background" Value="#E3F2FD"/>
+                                <Setter Property="Background" Value="{DynamicResource SelectedControlBrush}"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Button.Style>
                 <Path Data="M3,4H21V6H3V4M3,11H21V13H3V11M3,18H21V20H3V18Z" 
-                      Fill="#0078D4" Stretch="Uniform" Width="16" Height="16"/>
+                      Fill="{DynamicResource AccentIconBrush}" Stretch="Uniform" Width="16" Height="16"/>
             </Button>
             <Button Command="{Binding SwitchToThumbnailViewCommand}" ToolTip="サムネイル表示" Padding="8,6">
                 <Button.Style>
@@ -227,13 +232,13 @@
                         <Setter Property="Background" Value="Transparent"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsThumbnailViewMode}" Value="True">
-                                <Setter Property="Background" Value="#E3F2FD"/>
+                                <Setter Property="Background" Value="{DynamicResource SelectedControlBrush}"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Button.Style>
                 <Path Data="M3,11H11V3H3M3,21H11V13H3M13,21H21V13H13M13,3V11H21V3" 
-                      Fill="#0078D4" Stretch="Uniform" Width="16" Height="16"/>
+                      Fill="{DynamicResource AccentIconBrush}" Stretch="Uniform" Width="16" Height="16"/>
             </Button>
             <Separator/>
             <Button Command="{Binding ToggleFolderTreeCommand}" ToolTip="フォルダーツリーの表示切り替え" Padding="8,6" Content="フォルダー"/>
@@ -247,7 +252,7 @@
             <!-- チェック済み移動 -->
             <Button Command="{Binding MoveCheckedItemsCommand}" ToolTip="チェックしたファイルを移動" Padding="8,6">
                 <Path Data="M14,18V15H10V11H14V8L19,13L14,18M2,6V8H16V6H2M2,10V12H10V10H2M2,14V16H10V14H2Z"
-                      Fill="#0078D4" Stretch="Uniform" Width="16" Height="16"/>
+                      Fill="{DynamicResource AccentIconBrush}" Stretch="Uniform" Width="16" Height="16"/>
             </Button>
             <Separator Visibility="{Binding IsDebugMode, Converter={StaticResource BoolToVisibilityConverter}}"/>
             <!-- テスト用ボタン（デバッグモードのみ） -->
@@ -277,6 +282,8 @@
                 <TextBox Grid.Column="1"
                          x:Name="AddressBar"
                          Text="{Binding AddressBarPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         Background="{DynamicResource InputBackgroundBrush}"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
                          VerticalAlignment="Center"
                          FontSize="13"
                          BorderThickness="1"
@@ -328,7 +335,7 @@
                                     Background="Transparent"
                                     BorderThickness="0">
                                 <Path Data="M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z"
-                                      Fill="#424242" Stretch="Uniform" Width="14" Height="14"/>
+                                      Fill="{DynamicResource IconBrush}" Stretch="Uniform" Width="14" Height="14"/>
                             </Button>
                         </Grid>
                     </Border>
@@ -340,6 +347,7 @@
                               SelectedItemChanged="FolderTreeView_SelectedItemChanged"
                               RequestBringIntoView="FolderTreeView_RequestBringIntoView"
                               Background="Transparent"
+                              Foreground="{DynamicResource TextPrimaryBrush}"
                               BorderThickness="0"
                               Padding="5"
                               AllowDrop="True"
@@ -376,19 +384,19 @@
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding Name}" Value="クイックアクセス">
                                                         <Setter Property="Text" Value="⭐"/>
-                                                        <Setter Property="Foreground" Value="#0078D4"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource AccentIconBrush}"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding Name}" Value="PC">
                                                         <Setter Property="Text" Value="💻"/>
-                                                        <Setter Property="Foreground" Value="#424242"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource IconBrush}"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding Name}" Value="マイピクチャ">
                                                         <Setter Property="Text" Value="🖼️"/>
-                                                        <Setter Property="Foreground" Value="#0078D4"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource AccentIconBrush}"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding Name}" Value="デスクトップ">
                                                         <Setter Property="Text" Value="🖥️"/>
-                                                        <Setter Property="Foreground" Value="#0078D4"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource AccentIconBrush}"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -428,7 +436,10 @@
                           GridLinesVisibility="None"
                           HeadersVisibility="Column"
                           SelectionMode="Extended"
-                          Background="White"
+                          Background="{DynamicResource PanelBackgroundBrush}"
+                          Foreground="{DynamicResource TextPrimaryBrush}"
+                          RowBackground="{DynamicResource PanelBackgroundBrush}"
+                          AlternatingRowBackground="{DynamicResource PanelBackgroundBrush}"
                           BorderThickness="0"
                           RowHeight="24"
                           MouseDoubleClick="DataGrid_MouseDoubleClick"
@@ -440,6 +451,13 @@
                           PreviewMouseLeftButtonUp="DataGrid_PreviewMouseLeftButtonUp"
                           PreviewMouseMove="DataGrid_PreviewMouseMove"
                           Visibility="{Binding IsDetailViewMode, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <DataGrid.ColumnHeaderStyle>
+                        <Style TargetType="DataGridColumnHeader">
+                            <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            <Setter Property="Padding" Value="5,3"/>
+                        </Style>
+                    </DataGrid.ColumnHeaderStyle>
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow">
                             <Setter Property="AllowDrop" Value="True"/>

@@ -26,6 +26,7 @@ public interface ISettingsService
 public class SettingsService : ISettingsService
 {
     private readonly string _settingsPath;
+    private readonly SemaphoreSlim _saveLock = new(1, 1);
 
     public SettingsService()
     {
@@ -61,6 +62,7 @@ public class SettingsService : ISettingsService
     /// </summary>
     public async Task SaveSettingsAsync(AppSettings settings)
     {
+        await _saveLock.WaitAsync();
         try
         {
             var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions
@@ -72,6 +74,10 @@ public class SettingsService : ISettingsService
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"設定保存エラー: {ex.Message}");
+        }
+        finally
+        {
+            _saveLock.Release();
         }
     }
 }

@@ -31,6 +31,7 @@ public partial class MainViewModel : ObservableObject
     private string _currentFolderPath = string.Empty; // 現在のフォルダパス
     public string RequestedFolderPath { get; private set; } = string.Empty;
     private bool _isUpdatingSelection = false; // 選択更新中フラグ
+    private bool _isApplyingSettings;
     private int _folderLoadVersion;
     private int _imageLoadVersion;
     private (string Path, int Version)? _pendingPrefetch;
@@ -157,6 +158,9 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _showImageInfo = true;
+
+    [ObservableProperty]
+    private bool _isDarkMode;
 
     [ObservableProperty]
     private bool _hasError = false;
@@ -289,6 +293,10 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     private void ApplySettings()
     {
+        _isApplyingSettings = true;
+        IsDarkMode = _settings.IsDarkMode;
+        _isApplyingSettings = false;
+        ThemeService.Apply(IsDarkMode);
         ThumbnailSize = _settings.ThumbnailSize;
         IsFolderTreeVisible = _settings.ShowFolderTree;
         IsThumbnailPanelVisible = _settings.ShowThumbnailPanel;
@@ -296,6 +304,14 @@ public partial class MainViewModel : ObservableObject
 
         // 背景色を直接設定
         SetBackground(_settings.BackgroundColor);
+    }
+
+    partial void OnIsDarkModeChanged(bool value)
+    {
+        ThemeService.Apply(value);
+        if (_isApplyingSettings) return;
+        _settings.IsDarkMode = value;
+        _ = _settingsService.SaveSettingsAsync(_settings);
     }
 
     /// <summary>
