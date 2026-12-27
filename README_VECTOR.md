@@ -1,4 +1,4 @@
-# KoExplorer v1.0.0
+# KoExplorer v1.2.0
 
 Windows向けエクスプローラー風イメージビューアー
 

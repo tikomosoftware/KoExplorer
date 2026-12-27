@@ -1630,7 +1630,7 @@ public partial class MainViewModel : ObservableObject
     private void About()
     {
         MessageBox.Show(
-            "Image Explorer v1.1.0\n\nエクスプローラー風イメージビューアー\n\n© 2026 Image Explorer Team",
+            "Image Explorer v1.2.0\n\nエクスプローラー風イメージビューアー\n\n© 2026 Image Explorer Team",
             "バージョン情報",
             MessageBoxButton.OK,
             MessageBoxImage.Information);
