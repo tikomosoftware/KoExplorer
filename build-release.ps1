@@ -83,7 +83,7 @@ try {
     
     if ($LASTEXITCODE -eq 0) {
         # Remove unnecessary files
-        $filesToRemove = @("*.pdb", "*.xml", "*.deps.json")
+        $filesToRemove = @("*.pdb", "*.xml")
         foreach ($pattern in $filesToRemove) {
             $files = Get-ChildItem -Path $TempFrameworkDir -Filter $pattern -Recurse -ErrorAction SilentlyContinue
             foreach ($file in $files) {

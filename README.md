@@ -58,7 +58,7 @@ Image Explorerは、Windowsエクスプローラーのような使い慣れた�
 [Releases](../../releases)ページから、環境に応じたパッケージをダウンロードしてください。
 
 ### .NET同梱版（推奨）
-**ファイル名**: `ImageExplorer-v1.2.0-win-x64.zip`
+**ファイル名**: `KoExplorer-v1.2.0-standalone-release.zip`
 
 - .NET Runtimeが含まれているため、別途インストール不要
 - ファイルサイズが大きい（約70MB）
@@ -70,7 +70,7 @@ Image Explorerは、Windowsエクスプローラーのような使い慣れた�
 3. `KoExplorer.exe`を実行
 
 ### .NET非同梱版（軽量版）
-**ファイル名**: `ImageExplorer-v1.2.0-framework-dependent.zip`
+**ファイル名**: `KoExplorer-v1.2.0-framework-dependent-release.zip`
 
 - .NET Runtimeが別途必要
 - ファイルサイズが小さい（約1MB）
